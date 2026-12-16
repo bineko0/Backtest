@@ -2,7 +2,7 @@
 
 Covers the three required exercises and the end-of-week-2 deliverables. The math topics (OLS, MSE gradient) are separate.
 
-Dates assume Day 1 is Wed 16 Dec 2026 and there are 10 working days, ending Tue 29 Dec. If you started earlier or have days off, shift the dates and keep the order.
+Dates assume Day 1 is Wed 16 Dec 2026 and there are 10 working days, ending Tue 29 Dec.
 
 ## 1. What "done" means
 
@@ -30,7 +30,7 @@ Start with the defaults. Don't wait for answers.
 | Execution | Position = `signal.shift(1)`, close-to-close returns | Follows the brief. See the question below |
 | Sharpe | Daily returns, risk-free rate 0, × √365 | Crypto trades every day. Stocks use √252 |
 
-**Question for your mentor:** `shift(1)` with close-to-close returns earns the return of bar t+1, which assumes you were filled at the close of bar t. Is that acceptable, or should fills happen at the open of t+1? For crypto the two are nearly the same, because the market never closes: the typical gap in this data is about 0.03%, though it reached 7% on the worst day.
+**Question:** `shift(1)` with close-to-close returns earns the return of bar t+1, which assumes you were filled at the close of bar t. Is that acceptable, or should fills happen at the open of t+1? For crypto the two are nearly the same, because the market never closes: the typical gap in this data is about 0.03%, though it reached 7% on the worst day.
 
 Choose the parameters now and don't change them after seeing results. Tuning on the same data you report is overfitting.
 
@@ -83,13 +83,12 @@ Repeat this loop for each step:
 | 9 | Mon 28 Dec | RSI notebook, README | E: reports |
 | 10 | Tue 29 Dec | Review, buffer, mentor walkthrough | F: hand-in |
 
-If you fall behind, cut optional charts and extras first. Never cut the shift, the costs or the tests.
+If fall behind, cut optional charts and extras first. Never cut the shift, the costs or the tests.
 
 ## 5. Step by step
 
 ### Day 1: Setup
 - [ ] Activate the environment: `.venv\Scripts\Activate.ps1`
-- [ ] Rename `requirement.txt` to `requirements.txt`, the name people and tools expect
 - [ ] Create `tests/`, `logs/LOG.md` and the empty modules in `src/`
 - [ ] Add `pytest.ini` with `[pytest]` and, on the next line, `pythonpath = src`
 - [ ] Send the section 2 decisions to your mentor
