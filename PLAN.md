@@ -27,10 +27,10 @@ Start with the defaults. Don't wait for answers.
 | RSI | 14 days, Wilder smoothing, buy < 30, sell > 70 | Standard version |
 | SMA | 20 and 50 days | Standard version |
 | Costs | 15 bps per side: fee 10, half-spread 1, slippage 4 | An assumption, so keep it adjustable. Use your exchange's real fee if you have one |
-| Execution | Position = `signal.shift(1)`, close-to-close returns | Follows the brief. See the question below |
+| Execution | Position = `signal.shift(1)`, filled at the open of t+1 | The signal is only known after the close of t, so the next open is the first price you can trade at |
 | Sharpe | Daily returns, risk-free rate 0, × √365 | Crypto trades every day. Stocks use √252 |
 
-**Question:** `shift(1)` with close-to-close returns earns the return of bar t+1, which assumes you were filled at the close of bar t. Is that acceptable, or should fills happen at the open of t+1? For crypto the two are nearly the same, because the market never closes: the typical gap in this data is about 0.03%, though it reached 7% on the worst day.
+**Updated** `shift(1)` fill with open of t+1.
 
 Choose the parameters now and don't change them after seeing results. Tuning on the same data you report is overfitting.
 
@@ -53,7 +53,8 @@ logs/LOG.md        daily log
 ```
 prices -> Strategy -> signal (decided at close t)
        -> Engine   -> position = signal.shift(1)
-                   -> gross return = position x price return
+                   -> gross return = overnight return x yesterday's position,
+                                   compounded with intraday return x today's position
                    -> net return = gross return - turnover x cost
        -> Metrics  -> summary, trades, plot
 ```
@@ -88,24 +89,24 @@ If fall behind, cut optional charts and extras first. Never cut the shift, the c
 ## 5. Step by step
 
 ### Day 1: Setup
-- [ ] Activate the environment: `.venv\Scripts\Activate.ps1`
-- [ ] Create `tests/`, `logs/LOG.md` and the empty modules in `src/`
-- [ ] Add `pytest.ini` with `[pytest]` and, on the next line, `pythonpath = src`
-- [ ] Send the section 2 decisions to your mentor
+- [x] Activate the environment: `.venv\Scripts\Activate.ps1`
+- [x] Create `tests/`, `logs/LOG.md` and the empty modules in `src/`
+- [x] Add `pytest.ini` with `[pytest]` and, on the next line, `pythonpath = src`
+- [x] Send the section 2 decisions to your mentor
 
 ### Day 2: Data loader
-- [ ] Download with `yfinance`. Pass `multi_level_index=False` to get plain column names
-- [ ] The `end` date is excluded, so use `2025-01-01` to include 31 Dec 2024
-- [ ] Cache to `data/`. It is ignored by Git, so the loader must be able to download again
-- [ ] Check that dates are sorted, unique and in UTC, and that prices are positive. Yahoo returns daily dates without a timezone, so label them as UTC
-- [ ] Check that no calendar day is missing. Crypto has no weekends or holidays, so any gap is a data problem
-- [ ] Keep the end date fixed. Today's bar is still changing until 00:00 UTC
-- [ ] Report missing values. Never use `bfill`, because it copies future prices into the past
+- [x] Download with `yfinance`. Pass `multi_level_index=False` to get plain column names
+- [x] The `end` date is excluded, so use `2025-01-01` to include 31 Dec 2024
+- [x] Cache to `data/`. It is ignored by Git, so the loader must be able to download again
+- [x] Check that dates are sorted, unique and in UTC, and that prices are positive. Yahoo returns daily dates without a timezone, so label them as UTC
+- [x] Check that no calendar day is missing. Crypto has no weekends or holidays, so any gap is a data problem
+- [x] Keep the end date fixed. Today's bar is still changing until 00:00 UTC
+- [x] Report missing values. Never use `bfill`, because it copies future prices into the past
 
 **Checkpoint A**
-- [ ] You get 3,653 rows, one per calendar day, with no missing values
-- [ ] You can explain survivorship bias. Bitcoin is itself a survivor: we test it because it succeeded, while many other coins went to zero
-- [ ] You can explain corporate actions (stock splits, dividends) and why they don't affect Bitcoin. Crypto's equivalents are forks, token swaps and delistings
+- [x] You get 3,653 rows, one per calendar day, with no missing values
+- [x] You can explain survivorship bias. Bitcoin is itself a survivor: we test it because it succeeded, while many other coins went to zero
+- [x] You can explain corporate actions (stock splits, dividends) and why they don't affect Bitcoin. Crypto's equivalents are forks, token swaps and delistings
 
 ### Days 3-4: Strategies
 - [ ] Base class `Strategy` with `generate_signals(prices)`, returning 0 or 1 for each date
@@ -123,22 +124,31 @@ A common RSI mistake is holding only on days when RSI < 30. The rule is to buy b
 
 ### Day 5: Engine core
 - [ ] `position = signal.shift(1)`, with the first value 0
-- [ ] `gross = position * close.pct_change()`
+- [ ] Gross return with fills at the open:
+
+  ```python
+  prev_position = position.shift(1).fillna(0)
+  overnight = (open_ / close.shift(1) - 1).fillna(0)   # previous close -> today's open
+  intraday  = close / open_ - 1                        # today's open -> today's close
+  gross = (1 + prev_position * overnight) * (1 + position * intraday) - 1
+  ```
+
+  Trades happen at the open, so yesterday's position earns the overnight move and today's position earns the rest of the day.
 - [ ] `turnover = abs(position change)`. Count the first entry as a trade
 - [ ] `net = gross - turnover * cost_rate`, where 15 bps = 0.0015
 - [ ] `equity = (1 + returns).cumprod()`
 
 Make this your first engine test, using a cost of 10 bps per side:
 
-| Day | Close | Signal | Position | Gross | Net |
-|---|---|---|---|---|---|
-| 1 | 100 | 0 | 0 | 0% | 0% |
-| 2 | 110 | 1 | 0 | 0% | 0% |
-| 3 | 121 | 1 | 1 | +10% | +9.9% |
-| 4 | 108.9 | 0 | 1 | -10% | -10% |
-| 5 | 108.9 | 0 | 0 | 0% | -0.1% |
+| Day | Open | Close | Signal | Position | Gross | Net |
+|---|---|---|---|---|---|---|
+| 1 | 100 | 100 | 0 | 0 | 0% | 0% |
+| 2 | 100 | 105 | 1 | 0 | 0% | 0% |
+| 3 | 100 | 110 | 1 | 1 | +10% | +9.9% |
+| 4 | 110 | 99 | 0 | 1 | -10% | -10% |
+| 5 | 108.9 | 100 | 0 | 0 | +10% | +9.9% |
 
-Total: **-1.00% gross, -1.19% net**. Without the shift, gross becomes **+21%**. That difference is lookahead bias.
+Total: **+8.90% gross, +8.70% net**. You buy at the day 3 open (100) and sell at the day 5 open (108.9). Day 5 has position 0 but still earns +10%, because you hold overnight and sell at the open. Without the shift, gross becomes **+10%**. That difference is lookahead bias.
 
 **Checkpoint C (the most important one)**
 - [ ] The table above passes as a test
@@ -147,7 +157,7 @@ Total: **-1.00% gross, -1.19% net**. Without the shift, gross becomes **+21%**. 
 - [ ] You can explain why the shift exists and why it is in the engine
 
 ### Day 6: Trades and metrics
-- [ ] Trades list: entry date and price, exit date and price, gross and net return, days held
+- [ ] Trades list: entry date and price, exit date and price, gross and net return, days held. Entry and exit prices are **open** prices
 - [ ] Mark a trade still open on the last day as open. Don't drop it
 - [ ] Cumulative return: `equity.iloc[-1] - 1`
 - [ ] Sharpe: `mean / std * sqrt(365)`. Return NaN if the standard deviation is 0
@@ -165,11 +175,11 @@ Total: **-1.00% gross, -1.19% net**. Without the shift, gross becomes **+21%**. 
 
 | Run | Cum. return gross | Cum. return net | Sharpe gross | Sharpe net | Max DD net | Buys + sells |
 |---|---|---|---|---|---|---|
-| Buy & Hold | 29,631% | 29,586% | 1.17 | 1.17 | -83.4% | 1 |
-| SMA, shift 1 | 17,595% | 15,715% | 1.26 | 1.23 | -72.5% | 75 |
-| SMA, shift 0 (wrong) | 27,689% | 24,743% | 1.34 | 1.32 | -68.7% | 75 |
-| RSI, shift 1 | 1,246% | 1,176% | 0.83 | 0.81 | -64.6% | 36 |
-| RSI, shift 0 (wrong) | -23% | -27% | 0.17 | 0.16 | -86.1% | 36 |
+| Buy & Hold | 29,647% | 29,603% | 1.17 | 1.17 | -83.4% | 1 |
+| SMA, shift 1 | 17,607% | 15,726% | 1.26 | 1.23 | -72.4% | 75 |
+| SMA, shift 0 (wrong) | 27,829% | 24,867% | 1.35 | 1.32 | -68.6% | 75 |
+| RSI, shift 1 | 1,140% | 1,076% | 0.81 | 0.79 | -64.6% | 36 |
+| RSI, shift 0 (wrong) | -22% | -27% | 0.17 | 0.16 | -86.0% | 36 |
 
 Small differences are fine because Yahoo can revise its data. For a large one, check the shift, the RSI smoothing, the first-entry cost and the dates, in that order. Don't adjust the code just to match.
 
