@@ -26,7 +26,7 @@
 
 **Done**
 
-I first tried SMA 20/50 on daily data. It gave only 75 signals over 2015-2024, about 7-8 per year, which is too few. To test shorter timeframes, I switched the data source from Yahoo Finance to Binance.
+First tried SMA 20/50 on daily data. It gave only 75 signals over 2015-2024, about 7-8 per year, which is too few. To test shorter timeframes, switched the data source from Yahoo Finance to Binance.
 
 1. **Data loader** ([data_loader.py](../src/data_loader.py)): rebuilt for Binance, with the timeframe as a parameter. Downloaded BTCUSDT 2018-2024 at 15m, 30m, 1h, 4h and 1d.
 2. **Strategies** ([strategies.py](../src/strategies.py)): SMA crossover and RSI, both with adjustable parameters. On 1h data, SMA 20/50 now gives about 210 signals per year.
