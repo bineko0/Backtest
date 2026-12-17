@@ -64,3 +64,4 @@ def load_prices(ticker, start, end, data_dir=DATA_DIR, refresh=False):
 if __name__ == "__main__":
     df = load_prices("BTC-USD", "2015-01-01", "2025-01-01")
     print(df.shape)
+    print(df.tail())
