@@ -1,59 +1,70 @@
+"""Candlestick charts with the buy/sell signals of each strategy"""
 import matplotlib.pyplot as plt
 
 from data_loader import load_prices
-from strategies import SMACrossover
+from strategies import RSIStrategy, SMACrossover
 
 
-def plot_ohlc(prices, title):
+#1: Drawing functions
+def plot_ohlc(ax, prices):
     """Draw one candle per row of prices"""
-    up = prices["Close"] >= prices["Open"]                      #color candle
+    up = prices["Close"] >= prices["Open"]
     colors = up.map({True: "seagreen", False: "tomato"})
-
     width = (prices.index[1] - prices.index[0]) * 0.8           #80% of one candle's time, leaves a gap
 
-    with plt.style.context("dark_background"):
-        fig, ax = plt.subplots(figsize=(12, 6))
-    ax.vlines(prices.index, prices["Low"], prices["High"], color=colors, linewidth=1)       #wicks/peak
+    ax.vlines(prices.index, prices["Low"], prices["High"], color=colors, linewidth=1)       #wicks
     ax.bar(prices.index, prices["Close"] - prices["Open"], bottom=prices["Open"],
            width=width, color=colors, edgecolor=colors)                                     #bodies
-    ax.set_title(title)
-    ax.set_xlabel("Time (UTC)")
-    ax.set_ylabel("Price (USDT)")
-    ax.grid(alpha=0.2)
-    fig.autofmt_xdate()                                         #tilt dates so they do not overlap
-    return ax
 
 
 def add_signals(ax, prices, signal):
     """Add a marker on each candle where the signal changes"""
     close = prices["Close"]
-    
-    change = signal.diff()                          # = this candle - previous candle
+    change = signal.diff()                                      #this candle - previous candle
     buys = close[change == 1]
     sells = close[change == -1]
+
     ax.scatter(buys.index, buys, marker="^", s=90, color="deepskyblue", zorder=3, label="Signal 0 to 1 (buy)")
     ax.scatter(sells.index, sells, marker="v", s=90, color="orange", zorder=3, label="Signal 1 to 0 (sell)")
     ax.legend(facecolor="black", labelcolor="white")
 
 
+#Signals are computed on the full history, then cut to the period shown.
+#Cutting first would leave the first candles without an SMA or RSI.
 if __name__ == "__main__":
-    prices = load_prices("BTCUSDT", "2018-01-01", "2024-12-31","1h")
-    strategy = SMACrossover()
+    plt.style.use("dark_background")
+    plt.rcParams.update({"figure.figsize": (12, 6), "axes.grid": True, "grid.alpha": 0.2})
 
+    #2: SMA chart
+    # timeframe, period = "1h", "2024-04"
+    # prices = load_prices("BTCUSDT", "2018-01-01", "2024-12-31", timeframe)
+    # strategy = SMACrossover(fast=20, slow=50)
+    # signal = strategy.generate_signals(prices)
+    # print("SMA buys:", (signal.diff() == 1).sum(), "sells:", (signal.diff() == -1).sum())
+
+    # sma_fast = prices["Close"].rolling(strategy.fast).mean()
+    # sma_slow = prices["Close"].rolling(strategy.slow).mean()
+
+    # fig, ax = plt.subplots()
+    # fig.autofmt_xdate()                                         #tilt dates so they do not overlap
+    # ax.set(title=f"BTCUSDT {timeframe}, {period}: SMA signals", xlabel="Time (UTC)", ylabel="Price (USDT)")
+    # plot_ohlc(ax, prices.loc[period])
+    # ax.plot(sma_fast.loc[period], color="white", linewidth=1.2, label=f"SMA{strategy.fast}")
+    # ax.plot(sma_slow.loc[period], color="violet", linewidth=1.2, label=f"SMA{strategy.slow}")
+    # add_signals(ax, prices.loc[period], signal.loc[period])
+
+    #3: RSI chart
+    timeframe, period = "1h", "2022"
+    prices = load_prices("BTCUSDT", "2018-01-01", "2024-12-31", timeframe)
+    strategy = RSIStrategy(period=20, buy_below=30, sell_above=70)
     signal = strategy.generate_signals(prices)
-    change = signal.diff()
+    print("RSI buys:", (signal.diff() == 1).sum(), "sells:", (signal.diff() == -1).sum())
 
-    print("Values:", signal.unique())
-    print("First candle at 1:", signal[signal == 1].index[0])
-    print("Share of candles at 1:", round(signal.mean(), 3))
-    print("Buys:", (change == 1).sum(), "Sells:", (change == -1).sum())
+    fig, ax = plt.subplots()
+    fig.autofmt_xdate()                                         #tilt dates so they do not overlap
+    ax.set(title=f"BTCUSDT {timeframe}, {period}: RSI signals", xlabel="Time (UTC)", ylabel="Price (USDT)")
+    plot_ohlc(ax, prices.loc[period])
+    add_signals(ax, prices.loc[period], signal.loc[period])
 
-    sma_fast = prices["Close"].rolling(strategy.fast).mean()    #same windows as the signal
-    sma_slow = prices["Close"].rolling(strategy.slow).mean()
-
-    month = "2024-04"                                           #cut only after computing, or the first 49 candles have no SMA
-    ax = plot_ohlc(prices.loc[month], f"BTCUSDT 1h, {month}: SMA {strategy.fast}/{strategy.slow} signals")
-    ax.plot(sma_fast.loc[month], color="white", linewidth=1.2, label=f"SMA{strategy.fast}")
-    ax.plot(sma_slow.loc[month], color="violet", linewidth=1.2, label=f"SMA{strategy.slow}")
-    add_signals(ax, prices.loc[month], signal.loc[month])       #last, because it draws the legend
+    #feel that it is still counter intertuitive (still something wrong)
     plt.show()

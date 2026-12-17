@@ -164,16 +164,17 @@ Boxes are ticked only for what the Binance loader does now.
 - [x] Base class `Strategy` with `generate_signals(prices)`, returning 0 or 1 for each bar
 - [x] `BuyAndHold`: always 1
 - [x] `SMACrossover(fast=20, slow=50)`: 1 when the fast average is above the slow one, otherwise 0. The first `slow - 1` bars are 0
-- [ ] Raise `ValueError` unless `0 < fast < slow`, so a search can't run a meaningless pair
-- [ ] `RSIStrategy(period=14, buy_below=30, sell_above=70)`: average gains and losses with `ewm(alpha=1/period, adjust=False, min_periods=period)`
-- [ ] RSI must remember its state: 1 below `buy_below`, 0 above `sell_above`, and the previous value in between (`ffill`). Before the first signal it is 0
-- [ ] Strategies never mention the timeframe. They only see bars
-- [ ] Rewrite `tests/test_strategies.py`, which is empty now. Test at least two different SMA pairs
+- [x] Raise `ValueError` unless `0 < fast < slow`, so a search can't run a meaningless pair
+- [x] `RSIStrategy(period=14, buy_below=30, sell_above=70)`: average gains and losses with `ewm(alpha=1/period, adjust=False, min_periods=period)`
+- [x] RSI must remember its state: 1 below `buy_below`, 0 above `sell_above`, and the previous value in between (`ffill`). Before the first signal it is 0
+- [x] Strategies never mention the timeframe. They only see bars
+- [ ] Test for RSI
+- [ ] Intuitive for RSI (still something missing, because plotting point out some counter-intuitive results)
 
 A common RSI mistake is holding only on bars when RSI < 30. The rule is to buy below 30 and **keep holding** until RSI goes above 70.
 
 **Checkpoint B**
-- [ ] RSI stays between 0 and 100, and signals contain only 0 and 1
+- [x] RSI stays between 0 and 100, and signals contain only 0 and 1
 - [ ] **No-lookahead test:** signals from the first 500 rows equal the first 500 signals from the full data
 - [ ] On a price chart with buy and sell markers, the signals look right on both `1h` and `1d`
 
