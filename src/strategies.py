@@ -7,8 +7,8 @@ class Strategy(ABC):
     """Turn prices into a signal: 1 = hold, 0 = stay out"""
     @abstractmethod
     def generate_signals(self, prices):
-        """Return 0 or 1 for each date t, decided after that day t"""   
-        #i.e. signal decided after close of day t; later used for position for t+1
+        """Return 0 or 1 for each time interval t, decided after that time interval t"""   
+        #i.e. signal decided after candle t; later used for candle t+1
 
 
 class BuyAndHold(Strategy):

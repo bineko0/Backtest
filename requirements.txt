@@ -5,7 +5,7 @@ scipy>=1.14
 statsmodels>=0.14.4
 
 # Price data download (Yahoo Finance)
-yfinance>=0.2.54
+binance-historical-data>=0.1.14
 
 # Plots
 matplotlib>=3.9

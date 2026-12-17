@@ -5,71 +5,115 @@ import data_loader
 
 
 def make_prices():
-    dates = pd.date_range("2020-01-01", periods=4, name="Date")
-    return pd.DataFrame({"Close": [100.0, 110.0, 121.0, 108.9]}, index=dates)
+    """4 hourly bars: 00:00, 01:00, 02:00, 03:00"""
+    times = pd.date_range("2020-01-01", periods=4, freq="h", name="open_time")
+    closes = [100.0, 110.0, 121.0, 108.9]
+    return pd.DataFrame({"Open": closes, "High": closes, "Low": closes, "Close": closes, "volume": 5.0}, index=times)
 
 
-def test_good_data_passes_and_is_utc():
-    """check good data will pass"""
-    result = data_loader.validate_prices(make_prices())
-    assert len(result) == 4
-    assert str(result.index.tz) == "UTC"
+def write_binance_file(folder, name, days):
+    """Write a raw Binance file (12 columns, no header) with one daily bar per day"""
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = []
+    for day in days:
+        open_time = int(pd.Timestamp(day).timestamp() * 1000)               #milliseconds
+        close_time = open_time + 86_400_000 - 1                             #1 ms before the next day
+        lines.append(f"{open_time},100,120,90,110,5,{close_time},0,0,0,0,0")
+    (folder / name).write_text("\n".join(lines))
 
 
-def test_duplicate_dates_raise():
-    """check duplicate date will fail"""
-    df = make_prices()
-    df = pd.concat([df, df.iloc[[0]]])      #add day 1 again
-    with pytest.raises(ValueError, match="Duplicate dates"):
-        data_loader.validate_prices(df)
+#Coin filter
+def test_filter_keeps_only_normal_usdt_pairs():
+    """check non-USDT pairs and leveraged tokens are removed"""
+    tickers = ["BTCUSDT", "ETHBTC", "BTCUPUSDT", "BTCDOWNUSDT"]
+    assert data_loader.filter_usdt_tickers(tickers) == ["BTCUSDT"]
 
 
-def test_unsorted_dates_raise():
-    """check unsorted dates will fail"""
-    df = make_prices().iloc[::-1]           #reverse the order
-    with pytest.raises(ValueError, match="not sorted"):
-        data_loader.validate_prices(df)
+#Timestamps
+def test_ms_and_us_timestamps_give_same_time():
+    """check 13 digits is read as ms and 16 digits as us"""
+    expected = pd.Timestamp("2020-01-01")
+    assert data_loader.convert_timestamp(1577836800000) == expected
+    assert data_loader.convert_timestamp(1577836800000000) == expected
 
 
-def test_missing_day_raises():
-    """check missing day will fail"""
-    df = make_prices()
-    with pytest.raises(ValueError, match="missing days"):
-        data_loader.validate_prices(df.drop(df.index[1]))
+def test_invalid_timestamp_raises():
+    """check any other number of digits will fail"""
+    with pytest.raises(ValueError, match="Invalid timestamp"):
+        data_loader.convert_timestamp(12345)
 
 
-def test_missing_value_raises():
-    """check missing value will fail"""
-    df = make_prices()
-    df.iloc[1, 0] = float("nan")            #remove the price on day 2
-    with pytest.raises(ValueError, match="Missing values"):
-        data_loader.validate_prices(df)
+#Join the files
+def test_join_removes_duplicates_and_sorts(tmp_path, monkeypatch):
+    """check daily and monthly files become one sorted table"""
+    monkeypatch.setattr(data_loader, "DATA_DIR", tmp_path)
+    write_binance_file(tmp_path / "spot/daily/klines/BTCUSDT/1d", "daily.csv", ["2020-01-02", "2020-01-03"])
+    write_binance_file(tmp_path / "spot/monthly/klines/BTCUSDT/1d", "monthly.csv", ["2020-01-01", "2020-01-02"])
+
+    data = data_loader.process_csv_files("BTCUSDT", "1d")
+    days = data["open_time"].dt.strftime("%Y-%m-%d").tolist()
+    assert days == ["2020-01-01", "2020-01-02", "2020-01-03"]               #Jan 2 is in both files, kept once
 
 
-def test_non_positive_price_raises():
-    """check zero or negative price will fail"""
-    df = make_prices()
-    df.iloc[1, 0] = -1
-    with pytest.raises(ValueError, match="must be positive"):
-        data_loader.validate_prices(df)
+#Clean
+def test_clean_returns_full_day_in_utc():
+    """check the whole last day is included and times are UTC"""
+    data = data_loader.clean_prices(make_prices(), "2020-01-01", "2020-01-01")
+    assert len(data) == 24                                                  #24 hours in 1 day
+    assert str(data.index.tz) == "UTC"
 
 
-def test_second_load_uses_cache(tmp_path, monkeypatch):
-    """Check cache and refresh logic of load_price""" 
+def test_clean_fills_missing_bar_with_last_close():
+    """check a missing bar is flat at the last close with no volume"""
+    prices = make_prices()
+    prices = prices.drop(prices.index[1])                                   #remove 01:00
+    data = data_loader.clean_prices(prices, "2020-01-01", "2020-01-01")
+    assert data.iloc[1].tolist() == [100.0, 100.0, 100.0, 100.0, 0.0]       #100 is the close at 00:00
+
+
+def test_clean_never_uses_future_price():
+    """check a missing first bar stays empty"""
+    prices = make_prices()
+    prices = prices.drop(prices.index[0])                                   #remove 00:00, no past price to use
+    data = data_loader.clean_prices(prices, "2020-01-01", "2020-01-01")
+    assert pd.isna(data["Close"].iloc[0])
+
+
+def test_clean_drops_off_round_bar():
+    """check a bar at 01:30 is removed from hourly data"""
+    prices = make_prices()
+    prices.loc[pd.Timestamp("2020-01-01 01:30")] = 999.0
+    data = data_loader.clean_prices(prices, "2020-01-01", "2020-01-01")
+    assert len(data) == 24
+    assert 999.0 not in data["Close"].tolist()
+
+
+#Load price
+def test_second_load_uses_saved_file(tmp_path, monkeypatch):
+    """check the second load reads the saved file instead of downloading"""
     calls = []
 
-    def fake_download(ticker, start, end):
+    def fake_download(ticker, *args):                                       #no internet: write a small file instead
         calls.append(ticker)
-        dates = pd.date_range("2020-01-01", periods=3, name="Date")
-        return pd.DataFrame({"Close": [100.5, 110.25, 121.0]}, index=dates)
+        write_binance_file(tmp_path / "spot/daily/klines/BTCUSDT/1d", "daily.csv", ["2020-01-01", "2020-01-02"])
 
-    monkeypatch.setattr(data_loader, "download_prices", fake_download)
-    args = ("BTC-USD", "2020-01-01", "2020-01-04")
+    monkeypatch.setattr(data_loader, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(data_loader, "download_ticker", fake_download)
 
-    first = data_loader.load_prices(*args, data_dir=tmp_path)
-    second = data_loader.load_prices(*args, data_dir=tmp_path)
-    assert len(calls) == 1                                                  #check cache: use the existing file => count = 1
+    first = data_loader.load_prices("BTCUSDT", "2020-01-01", "2020-01-02", "1d")
+    second = data_loader.load_prices("BTCUSDT", "2020-01-01", "2020-01-02", "1d")
+    assert len(calls) == 1                                                  #downloaded only once
+    assert first["Close"].tolist() == [110.0, 110.0]
     pd.testing.assert_frame_equal(first, second)
 
-    data_loader.load_prices(*args, data_dir=tmp_path, refresh=True)
-    assert len(calls) == 2                                                  #check refresh: ignore saved file => count = 2
+
+def test_load_raises_if_days_are_missing(tmp_path, monkeypatch):
+    """check data that stops before date_end will fail"""
+    def fake_download(*args):
+        write_binance_file(tmp_path / "spot/daily/klines/BTCUSDT/1d", "daily.csv", ["2020-01-01", "2020-01-02"])
+
+    monkeypatch.setattr(data_loader, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(data_loader, "download_ticker", fake_download)
+
+    with pytest.raises(ValueError, match="does not cover"):
+        data_loader.load_prices("BTCUSDT", "2020-01-01", "2020-01-05", "1d")
