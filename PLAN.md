@@ -193,8 +193,8 @@ A common RSI mistake is holding only on bars when RSI < 30. The rule is to buy b
 - [x] On a price chart with buy and sell markers, the signals look right on both `1h` and `1d` (look at \plotting.py)
 
 ### Day 5: Engine core
-- [ ] `position = signal.shift(1)`, with the first value 0
-- [ ] Gross return with fills at the open:
+- [x] `position = signal.shift(1)`, with the first value 0
+- [x] Gross return with fills at the open:
 
   ```python
   prev_position = position.shift(1).fillna(0)
@@ -204,11 +204,11 @@ A common RSI mistake is holding only on bars when RSI < 30. The rule is to buy b
   ```
 
   Trades happen at the open, so the previous bar's position earns the move between bars and this bar's position earns the move within it. Crypto trades nonstop, so the move between bars is usually close to zero.
-- [ ] `turnover = abs(position change)`. Count the first entry as a trade
-- [ ] `net = gross - turnover * cost_rate`, where 15 bps = 0.0015
-- [ ] `equity = (1 + returns).cumprod()`
-- [ ] The engine works on bars and never mentions the timeframe
-- [ ] To score one period, compute the signal on the full data first, then cut prices and signal to that period. Every run starts flat
+- [x] `turnover = abs(position change)`. Count the first entry as a trade
+- [x] `net = gross - turnover * cost_rate`, where 15 bps = 0.0015
+- [x] `equity = (1 + returns).cumprod()`
+- [x] The engine works on bars and never mentions the timeframe
+- [x] To score one period, compute the signal on the full data first, then cut prices and signal to that period. Every run starts flat
 
 Make this your first engine test, using a cost of 10 bps per side:
 
@@ -223,10 +223,10 @@ Make this your first engine test, using a cost of 10 bps per side:
 Total: **+8.90% gross, +8.70% net**. You buy at the bar 3 open (100) and sell at the bar 5 open (108.9). Bar 5 has position 0 but still earns +10%, because you hold between bars and sell at the open. Without the shift, gross becomes **+10%**. That difference is lookahead bias.
 
 **Checkpoint C (the most important one)**
-- [ ] The table above passes as a test
-- [ ] With zero cost, net equals gross
-- [ ] Changing a future price does not change any earlier result
-- [ ] You can explain why the shift exists and why it is in the engine
+- [x] The table above passes as a test
+- [x] With zero cost, net equals gross
+- [x] Changing a future price does not change any earlier result
+- [x] You can explain why the shift exists and why it is in the engine
 
 ### Day 6: Trades and metrics
 - [ ] Trades list: entry date and price, exit date and price, gross and net return, time held. Entry and exit prices are **open** prices
