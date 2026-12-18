@@ -37,6 +37,8 @@ class RSIStrategy(Strategy):
     """Buy when RSI falls below buy_below, hold until it rises above sell_above"""
 
     def __init__(self, period = 14, buy_below=30, sell_above=70):
+        if not (period > 0 and 0 < buy_below < sell_above < 100):
+            raise ValueError(f"Need period > 0 and 0 < buy_below < sell_above < 100, got period = {period}, buy_below = {buy_below}, sell_above = {sell_above}")
         self.period = period
         self.buy_below = buy_below
         self.sell_above = sell_above

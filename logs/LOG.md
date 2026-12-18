@@ -26,7 +26,7 @@
 
 **Done**
 
-I first tried SMA 20/50 on daily data. It gave only 75 signals over 2015-2024, about 7-8 per year, which is too few. To test shorter timeframes, I switched the data source from Yahoo Finance to Binance.
+First tried SMA 20/50 on daily data. It gave only 75 signals over 2015-2024, about 7-8 per year, which is too few. To test shorter timeframes, switched the data source from Yahoo Finance to Binance.
 
 1. **Data loader** ([data_loader.py](../src/data_loader.py)): rebuilt for Binance, with the timeframe as a parameter. Downloaded BTCUSDT 2018-2024 at 15m, 30m, 1h, 4h and 1d.
 2. **Strategies** ([strategies.py](../src/strategies.py)): SMA crossover and RSI, both with adjustable parameters. On 1h data, SMA 20/50 now gives about 210 signals per year.
@@ -39,3 +39,29 @@ I first tried SMA 20/50 on daily data. It gave only 75 signals over 2015-2024, a
 
 **Next**
 - Finish RSI, then start the backtest engine
+
+## 2026-12-18 (Day 3)
+
+**Explored**
+- **Default indicator settings:** RSI 14, ATR 14, Bollinger Bands 20, and SMA pairs 20/50, 34/89 and 50/200.
+
+**Done**
+
+Finished RSI, then built the backtest engine. This covers the engine and metrics steps that the plan puts on Days 5-6.
+
+1. **RSI** ([strategies.py](../src/strategies.py), [plotting.py](../src/plotting.py)): added its tests and finished the chart. RSI now has its own panel under the price chart. Also added a Buy & Hold strategy to use as the benchmark.
+2. **Costs** ([costs.py](../src/costs.py)): fee + half spread + slippage per side, in bps. Defaults: 10 + 1 + 4 = 15 bps per side.
+3. **Engine** ([engine.py](../src/engine.py)): turns a signal into position, gross and net returns, and equity, bar by bar.
+   - **No lookahead:** position = signal shifted by 1 bar, so a signal at a bar's close is traded at the next bar's open.
+   - **Hand check:** I worked out a 5-bar example by hand first: +8.9% gross and +8.7% net at 10 bps. Without the shift the same example gives +10%. That gap is the lookahead bias.
+   - **Trades list:** one row per trade, with entry and exit time and price, gross and net return, and bars held. A trade still open on the last bar is kept and marked "open".
+   - **Save:** writes the bar-by-bar result and the trades list to CSV files in `reports/`.
+4. **Metrics** ([metrics.py](../src/metrics.py)): cumulative return, Sharpe and max drawdown. Equity is first converted to daily values, so the metrics don't depend on the timeframe. Sharpe uses √365 because crypto trades every day.
+5. **Tests** ([tests/](../tests)): 33 tests, all pass. There are 20 new ones:
+   - **Engine (7):** matches the hand example; with zero cost, net equals gross; changing a future price doesn't change earlier results; shift 0 shows the lookahead; trades list cases (closed, still open, no trades).
+   - **RSI (4) and Buy & Hold (1):** hand example, RSI stays between 0 and 100, bad thresholds are rejected, no lookahead.
+   - **Costs (4) and metrics (4):** each checked against a small example worked out by hand.
+
+**Next**
+- Plot equity (strategy gross, strategy net, Buy & Hold) with drawdown below it
+- Run SMA 20/50, RSI 14/30/70 and Buy & Hold on the train period with the same dates and costs, and compare shift 0 with shift 1
