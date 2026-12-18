@@ -2,7 +2,7 @@
 
 Covers the three required exercises, a parameter search for the best SMA model, and the end-of-week-2 deliverables. The math topics (OLS, MSE gradient) are separate.
 
-Dates assume Day 1 is Wed 16 Dec 2026 and there are 10 working days, ending Tue 29 Dec.
+Dates assume Day 1 is Wed 16 Dec 2026 and there are 10 working days, Monday to Saturday (Sundays off), ending Sat 26 Dec.
 
 ## 1. What "done" means
 
@@ -15,7 +15,7 @@ Dates assume Day 1 is Wed 16 Dec 2026 and there are 10 working days, ending Tue 
 
 Also due: a before/after lookahead example, a documented repo, and daily logs.
 
-## 2. Decisions to confirm
+## 2. Default setup and parameters to test
 
 Start with the defaults. Don't wait for answers.
 
@@ -38,13 +38,13 @@ A model is one choice of three parameters. Nothing in the code may assume a fixe
 
 | Symbol | Name in code | Meaning | Values to test |
 |---|---|---|---|
-| λ (lambda) | `timeframe` | Length of one bar | `15m`, `30m`, `1h`, `4h`, `1d` |
+| μ (mu) | `timeframe` | Length of one bar | `15m`, `30m`, `1h`, `4h`, `1d` |
 | α (alpha) | `fast` | Bars in the fast average | 10, 20, 30, 50 |
 | β (beta) | `slow` | Bars in the slow average | 40, 50, 100, 200 |
 
 Only pairs with `fast < slow` are valid. That leaves 14 pairs, including 20/50 and 30/40, so 14 × 5 timeframes = **70 models**.
 
-- `lambda` is a reserved word in Python, so it can't be a variable name. The loader already calls this parameter `data_frequency`.
+- The timeframe symbol is μ (mu), not λ, because `lambda` is a reserved word in Python and can't be a variable name. In code the loader calls this parameter `data_frequency`.
 - `fast` and `slow` count **bars, not days**. SMA 20/50 covers 20 and 50 days on `1d`, but 20 and 50 hours on `1h`. These are different strategies.
 - `1m` and `1s` are an optional extra (Day 8). `1s` has 86,400 bars a day, and one month is a 60-90 MB download.
 
@@ -111,13 +111,13 @@ Repeat this loop for each step:
 | 1 | Wed 16 Dec | Setup, decisions | |
 | 2 | Thu 17 Dec | Binance data loader, SMA signal | |
 | 3 | Fri 18 Dec | Data checks, all timeframes, strategy parameters | A: data |
-| 4 | Mon 21 Dec | RSI signal | B: signals |
-| 5 | Tue 22 Dec | Engine: position, PnL, costs | C: engine |
-| 6 | Wed 23 Dec | Trades list, metrics | |
-| 7 | Thu 24 Dec | Plots, default runs, lookahead demo | D: results |
-| 8 | Fri 25 Dec | Parameter search on train, then one test run | E: best model |
-| 9 | Mon 28 Dec | SMA and RSI notebooks, README | F: reports |
-| 10 | Tue 29 Dec | Review, buffer, mentor walkthrough | G: hand-in |
+| 4 | Sat 19 Dec | RSI signal | B: signals |
+| 5 | Mon 21 Dec | Engine: position, PnL, costs | C: engine |
+| 6 | Tue 22 Dec | Trades list, metrics | |
+| 7 | Wed 23 Dec | Plots, default runs, lookahead demo | D: results |
+| 8 | Thu 24 Dec | Parameter search on train, then one test run | E: best model |
+| 9 | Fri 25 Dec | SMA and RSI notebooks, README | F: reports |
+| 10 | Sat 26 Dec | Review, buffer, mentor walkthrough | G: hand-in |
 
 If you fall behind, cut the `1m`/`1s` extra and optional charts first, then shrink the grid. Never cut the shift, the costs, the tests or the train/test split.
 
