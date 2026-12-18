@@ -9,7 +9,7 @@ from strategies import RSIStrategy, SMACrossover
 def plot_ohlc(ax, prices):
     """Draw one candle per row of prices"""
     up = prices["Close"] >= prices["Open"]
-    colors = up.map({True: "seagreen", False: "tomato"})
+    colors = up.map({True: "seagreen", False: "tomato"})        #color candles
     width = (prices.index[1] - prices.index[0]) * 0.8           #80% of one candle's time, leaves a gap
 
     ax.vlines(prices.index, prices["Low"], prices["High"], color=colors, linewidth=1)       #wicks
@@ -36,10 +36,13 @@ if __name__ == "__main__":
     plt.rcParams.update({"figure.figsize": (12, 6), "axes.grid": True, "grid.alpha": 0.2})
 
     #2: SMA chart
-    # timeframe, period = "1h", "2024-04"
+    # timeframe, fast, slow = "1h", 20, 50
+    # period = "2024-04"
+
     # prices = load_prices("BTCUSDT", "2018-01-01", "2024-12-31", timeframe)
-    # strategy = SMACrossover(fast=20, slow=50)
+    # strategy = SMACrossover(fast=fast, slow=slow)
     # signal = strategy.generate_signals(prices)
+
     # print("SMA buys:", (signal.diff() == 1).sum(), "sells:", (signal.diff() == -1).sum())
 
     # sma_fast = prices["Close"].rolling(strategy.fast).mean()
@@ -54,17 +57,27 @@ if __name__ == "__main__":
     # add_signals(ax, prices.loc[period], signal.loc[period])
 
     #3: RSI chart
-    timeframe, period = "1h", "2022"
+    period, buy_below, sell_above = 14, 30, 70
+    timeframe, interval = "1h", "2022-12"
+
     prices = load_prices("BTCUSDT", "2018-01-01", "2024-12-31", timeframe)
-    strategy = RSIStrategy(period=20, buy_below=30, sell_above=70)
+    strategy = RSIStrategy(period=period, buy_below=buy_below, sell_above=sell_above)
     signal = strategy.generate_signals(prices)
     print("RSI buys:", (signal.diff() == 1).sum(), "sells:", (signal.diff() == -1).sum())
 
-    fig, ax = plt.subplots()
-    fig.autofmt_xdate()                                         #tilt dates so they do not overlap
-    ax.set(title=f"BTCUSDT {timeframe}, {period}: RSI signals", xlabel="Time (UTC)", ylabel="Price (USDT)")
-    plot_ohlc(ax, prices.loc[period])
-    add_signals(ax, prices.loc[period], signal.loc[period])
+    rsi = strategy.compute_rsi(prices)                          #full history, like the signal
 
-    #feel that it is still counter intertuitive (still something wrong)
+    fig, (ax, ax_rsi) = plt.subplots(2, 1, sharex=True, gridspec_kw={"height_ratios": [3, 1]})    #price on top, RSI below, same time axis
+    fig.autofmt_xdate()                                         #tilt dates so they do not overlap
+    ax.set(title=f"BTCUSDT {timeframe}, {interval}: RSI{period} signals", ylabel="Price (USDT)")
+    plot_ohlc(ax, prices.loc[interval])
+    add_signals(ax, prices.loc[interval], signal.loc[interval])
+
+    ax_rsi.plot(rsi.loc[interval], color="white", linewidth=1, label=f"RSI{period}")
+    ax_rsi.axhline(buy_below, color="deepskyblue", linestyle="--", linewidth=1, label=f"Buy below {buy_below}")
+    ax_rsi.axhline(sell_above, color="orange", linestyle="--", linewidth=1, label=f"Sell above {sell_above}")
+    ax_rsi.set(xlabel="Time (UTC)", ylabel="RSI", ylim=(0, 100))
+    ax_rsi.legend(facecolor="black", labelcolor="white", loc="upper left")
+
+
     plt.show()
