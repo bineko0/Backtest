@@ -42,7 +42,6 @@ if __name__ == "__main__":
     # prices = load_prices("BTCUSDT", "2018-01-01", "2024-12-31", timeframe)
     # strategy = SMACrossover(fast=fast, slow=slow)
     # signal = strategy.generate_signals(prices)
-
     # print("SMA buys:", (signal.diff() == 1).sum(), "sells:", (signal.diff() == -1).sum())
 
     # sma_fast = prices["Close"].rolling(strategy.fast).mean()

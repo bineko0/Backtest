@@ -229,13 +229,13 @@ Total: **+8.90% gross, +8.70% net**. You buy at the bar 3 open (100) and sell at
 - [x] You can explain why the shift exists and why it is in the engine
 
 ### Day 6: Trades and metrics
-- [ ] Trades list: entry date and price, exit date and price, gross and net return, time held. Entry and exit prices are **open** prices
-- [ ] Mark a trade still open on the last bar as open. Don't drop it
-- [ ] Cumulative return: `equity.iloc[-1] - 1`
-- [ ] Daily equity: `equity.resample("1D").last()`, whatever the timeframe. Daily returns come from this, with the first day measured from a starting equity of 1
-- [ ] Sharpe: `mean / std * sqrt(365)` of daily returns. Return NaN if the standard deviation is 0
-- [ ] Max drawdown: the lowest value of `daily equity / running peak - 1`, with the peak starting at 1
-- [ ] Test each metric on a small example worked out by hand
+- [x] Trades list: entry date and price, exit date and price, gross and net return, time held. Entry and exit prices are **open** prices
+- [x] Mark a trade still open on the last bar as open. Don't drop it
+- [x] Cumulative return: `equity.iloc[-1] - 1`
+- [x] Daily equity: `equity.resample("1D").last()`, whatever the timeframe. Daily returns come from this, with the first day measured from a starting equity of 1
+- [x] Sharpe: `mean / std * sqrt(365)` of daily returns. Return NaN if the standard deviation is 0
+- [x] Max drawdown: the lowest value of `daily equity / running peak - 1`, with the peak starting at 1
+- [x] Test each metric on a small example worked out by hand
 
 ### Day 7: Plots, default runs, lookahead demo
 - [ ] Plot equity (strategy gross, strategy net, Buy & Hold) with drawdown below it. Use a log scale for equity
