@@ -17,6 +17,12 @@ data/*
 !data/.gitkeep
 *.csv
 
+# Reports: keep the folders
+reports/figures/*
+reports/results/*
+!reports/figures/.gitkeep
+!reports/results/.gitkeep
+
 # Editor / OS
 .vscode/
 .idea/

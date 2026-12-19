@@ -4,7 +4,10 @@ pandas>=2.2
 scipy>=1.14
 statsmodels>=0.14.4
 
-# Price data download (Yahoo Finance)
+# Setting
+pyyaml>=6.0
+
+# Price data download (Binance)
 binance-historical-data>=0.1.14
 
 # Plots
