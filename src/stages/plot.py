@@ -17,7 +17,7 @@ def run(cfg):
 
     #1: General time setup
     ticker = cfg["data"]["ticker"]
-    interval = cfg["data"]["data_frequency"]
+    data_frequency = cfg["data"]["data_frequency"]
     timeframe = str(cfg["plot"]["window"])                      #str: "--set plot.window=2021" would give int 2021
     prices = load_prices(**cfg["data"])                         #full history, warm-up included
 
@@ -31,7 +31,7 @@ def run(cfg):
     #3: Basic candlestick chart (shared by every strategy)
     shown = prices.loc[timeframe]                               #candles we actually draw
     fig, ax = plt.subplots()
-    ax.set(title=f"{ticker} {interval}, {timeframe}", ylabel="Price (USDT)")
+    ax.set(title=f"{ticker} {data_frequency}, {timeframe}", ylabel="Price (USDT)")
     fig.supxlabel("Time (UTC)")                                 #figure-level, so it stays at the bottom even if RSI adds a panel
     plot_ohlc(ax, shown)
 
@@ -52,7 +52,7 @@ def run(cfg):
         plt.show()
     else:
         params = [str(v) for v in vars(strategy).values()]      #same naming as stages/backtest.py
-        name = "_".join([type(strategy).__name__, *params, interval, timeframe])
+        name = "_".join([type(strategy).__name__, *params, data_frequency, timeframe])
         folder = REPORTS_DIR/"figures"
         folder.mkdir(parents=True, exist_ok=True)
         path = folder/f"{name}.png"

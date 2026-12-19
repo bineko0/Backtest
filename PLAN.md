@@ -216,11 +216,11 @@ A common RSI mistake is holding only on bars when RSI < 30. The rule is to buy b
 
 ### Day 4: Restructure (config, main, stages)
 - [x] Move the existing code into the layout in section 3: `plotting/` package, `__main__` blocks into `stages/`, `reports/` subfolders
-- [ ] `src/config.py`: `load_config()` and `apply_override()`, with tests in `tests/test_config.py`
-- [ ] `main.py`: run stages by name or `all`, with `--set KEY=VALUE`
-- [ ] Replace each `TODO(config)` in `stages/` with the value from `cfg`
-- [ ] `save_to_csv` writes to `reports/results/` and `reports/trades/`
-- [ ] Update the structure and "how to run" parts of the README
+- [x] `src/config.py`: `load_config()` and `apply_override()`, with tests in `tests/test_config.py`
+- [x] `main.py`: run stages by name or `all`, with `--set KEY=VALUE`
+- [x] Replace each `TODO(config)` in `stages/` with the value from `cfg`
+- [x] `save_to_csv` writes to `reports/results/` and `reports/trades/`
+- [x] Update the structure and "how to run" parts of the README
 
 ### Day 5: Engine core
 - [x] `position = signal.shift(1)`, with the first value 0
