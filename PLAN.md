@@ -216,11 +216,11 @@ A common RSI mistake is holding only on bars when RSI < 30. The rule is to buy b
 
 ### Day 4: Restructure (config, main, stages)
 - [x] Move the existing code into the layout in section 3: `plotting/` package, `__main__` blocks into `stages/`, `reports/` subfolders
-- [ ] `src/config.py`: `load_config()` and `apply_override()`, with tests in `tests/test_config.py`
-- [ ] `main.py`: run stages by name or `all`, with `--set KEY=VALUE`
-- [ ] Replace each `TODO(config)` in `stages/` with the value from `cfg`
-- [ ] `save_to_csv` writes to `reports/results/` and `reports/trades/`
-- [ ] Update the structure and "how to run" parts of the README
+- [x] `src/config.py`: `load_config()` and `apply_override()`, with tests in `tests/test_config.py`
+- [x] `main.py`: run stages by name or `all`, with `--set KEY=VALUE`
+- [x] Replace each `TODO(config)` in `stages/` with the value from `cfg`
+- [x] `save_to_csv` writes to `reports/results/` and `reports/trades/`
+- [x] Update the structure and "how to run" parts of the README
 
 ### Day 5: Engine core
 - [x] `position = signal.shift(1)`, with the first value 0
@@ -268,10 +268,10 @@ Total: **+8.90% gross, +8.70% net**. You buy at the bar 3 open (100) and sell at
 - [x] Test each metric on a small example worked out by hand
 
 ### Day 7: Plots, default runs, lookahead demo
-- [ ] Plot equity (strategy gross, strategy net, Buy & Hold) with drawdown below it, in `src/plotting/equity.py`. Use a log scale for equity
-- [ ] Run SMA 20/50, RSI and Buy & Hold through the same engine with the same dates and costs
-- [ ] Compare shift 0 (wrong) with shift 1 (correct)
-- [ ] Use the **train period only**. Don't look at test results yet
+- [x] Plot equity (strategy gross, strategy net, Buy & Hold) with drawdown below it, in `src/plotting/equity.py`. Use a log scale for equity
+- [x] Run SMA 20/50, RSI and Buy & Hold through the same engine with the same dates and costs
+- [x] Compare shift 0 (wrong) with shift 1 (correct)
+- [x] Use the **train period only**. Don't look at test results yet
 
 **Use SMA for the lookahead demo.** RSI buys just after a fall, so without the shift it also takes that bar's loss, and lookahead makes RSI look worse. It is still a bug, and it makes a good point for your RSI notebook.
 

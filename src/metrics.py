@@ -17,7 +17,21 @@ def sharpe(daily_ret):
     return daily_ret.mean() / std * np.sqrt(365)
 
 
+def drawdown(equity):
+    peak = equity.cummax().clip(lower = 1)      #max until that time
+    return equity/peak - 1
+
 def max_drawdown(equity):
     daily = equity.resample("1D").last()
-    peak = daily.cummax().clip(lower = 1)       #highest value so far, never below 1
-    return (daily/peak - 1).min()
+    return drawdown(daily).min()
+
+def summarize(result):
+    """One row for one engine"""
+    return {
+        "cum_gross": cumulative_return(result["equity_gross"]),
+        "cum_net": cumulative_return(result["equity_net"]),
+        "sharpe_gross": sharpe(daily_returns(result["equity_gross"])),
+        "sharpe_net": sharpe(daily_returns(result["equity_net"])),
+        "max_dd_net": max_drawdown(result["equity_net"]),
+        "buys_sells": int(result["turnover"].sum()),
+    }

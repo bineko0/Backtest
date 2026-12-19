@@ -1,9 +1,5 @@
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
-
-REPORTS_DIR = Path(__file__).resolve().parent.parent / "reports"     # Backtest/reports, wherever you run from
 
 
 TRADE_COLUMNS = ["entry_time", "entry_price", "exit_time", "exit_price",
@@ -85,18 +81,3 @@ def extract_trades(prices, result):
     return pd.DataFrame(trades, columns=TRADE_COLUMNS)
 
 
-def save_to_csv(result, trades, name, folder=REPORTS_DIR):
-    """Save the bar-by-bar result and the trades list as two CSV files"""
-    results_dir = folder/"results"
-    trades_dir = folder/"trades"
-
-    results_dir.mkdir(parents=True, exist_ok=True)
-    trades_dir.mkdir(parents=True, exist_ok=True)
-    
-    result_path = results_dir/f"{name}_result.csv"
-    trades_path = trades_dir/f"{name}_trades.csv"
-
-    result.to_csv(result_path)
-    trades.to_csv(trades_path, index=False)
-
-    return result_path, trades_path

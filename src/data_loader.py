@@ -122,13 +122,16 @@ def clean_prices(data, date_start, date_end, data_frequency="1h"):
     times = pd.date_range(date_start, end, freq=step, tz="UTC", inclusive="left", name="open_time")
 
     off_round = (~data.index.isin(times)).sum()
-    print(f"Received {len(data)} of {len(times)} bars, {off_round} off round times")
+    received = len(data)                                            #count before reindex changes it
 
-    data = data.reindex(times)                                      #missing bar => NaN, off-round bar => dropped
-    data["Close"] = data["Close"].ffill()                           #only past prices, never bfill
+    data = data.reindex(times)
+    data["Close"] = data["Close"].ffill()
     for column in ["Open", "High", "Low"]:
-        data[column] = data[column].fillna(data["Close"])           #filled bar is flat at the last close
-    data["volume"] = data["volume"].fillna(0)                       #nothing traded
+        data[column] = data[column].fillna(data["Close"])
+    data["volume"] = data["volume"].fillna(0)
+
+    data.attrs["received"] = received                               #metadata for the caller to report
+    data.attrs["off_round"] = off_round
     return data
 
 
