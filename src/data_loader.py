@@ -122,7 +122,7 @@ def clean_prices(data, date_start, date_end, data_frequency="1h"):
     times = pd.date_range(date_start, end, freq=step, tz="UTC", inclusive="left", name="open_time")
 
     off_round = (~data.index.isin(times)).sum()
-    print(f"{data_frequency}: received {len(data)} of {len(times)} bars, {off_round} off round times")
+    print(f"Received {len(data)} of {len(times)} bars, {off_round} off round times")
 
     data = data.reindex(times)                                      #missing bar => NaN, off-round bar => dropped
     data["Close"] = data["Close"].ffill()                           #only past prices, never bfill
@@ -148,8 +148,3 @@ def load_prices(ticker, date_start, date_end, data_frequency="1h", market_type="
         raise ValueError(f"Data does not cover {date_start} to {date_end}")
     data.to_csv(file_path)                          #save raw data, clean it on every load
     return clean_prices(data, date_start, date_end, data_frequency)
-
-
-if __name__ == "__main__":
-    data = load_prices("BTCUSDT", "2018-01-01", "2024-12-31","1h")
-    print(data)

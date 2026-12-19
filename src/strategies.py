@@ -13,14 +13,12 @@ class Strategy(ABC):
 
 class BuyAndHold(Strategy):
     """Always hold."""
-    
     def generate_signals(self, prices):                     #admit the above template
         return pd.Series(1, index=prices.index)
 
 
 class SMACrossover(Strategy):
     """Hold while the fast average is above the slow average"""
-
     def __init__(self,fast=20,slow=50):
         if not 0 < fast < slow:
             raise ValueError(f"Need 0 < fast < slow, got fast={fast}, slow={slow}")
@@ -33,9 +31,9 @@ class SMACrossover(Strategy):
         sma_slow = close.rolling(self.slow).mean()
         return (sma_fast > sma_slow).astype(int)            #NaN give False => handling first 49 days
 
+
 class RSIStrategy(Strategy):
     """Buy when RSI falls below buy_below, hold until it rises above sell_above"""
-
     def __init__(self, period = 14, buy_below=30, sell_above=70):
         if not (period > 0 and 0 < buy_below < sell_above < 100):
             raise ValueError(f"Need period > 0 and 0 < buy_below < sell_above < 100, got period = {period}, buy_below = {buy_below}, sell_above = {sell_above}")
@@ -58,3 +56,19 @@ class RSIStrategy(Strategy):
         signal[rsi < self.buy_below] = 1
         signal[rsi > self.sell_above] = 0
         return signal.ffill().fillna(0).astype(int)                 #ffill to avoid lookahead bias
+
+
+STRATEGIES = {
+    "buy_and_hold": BuyAndHold,
+    "sma": SMACrossover,
+    "rsi": RSIStrategy,
+}
+
+
+def make_strategy(cfg):
+    """Build the strategy named in cfg["strategy"], with its params from cfg"""
+    strategy = cfg["strategy"]
+    if strategy not in STRATEGIES:
+        raise ValueError(f"Unknown strategy {strategy!r}, choose from {list(STRATEGIES)}")
+    params = cfg.get(strategy, {})
+    return STRATEGIES[strategy](**params)

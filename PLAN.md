@@ -82,19 +82,41 @@ Write down any change to the grid, dates or rule before running the search. If y
 ## 3. Structure and workflow
 
 ```
+main.py              the only file you run: python main.py data | backtest | plot | sweep | all
+setting.yaml         every parameter (data, periods, strategy, costs, shift, plot, sweep grids)
 src/
-  data_loader.py   download from Binance at any timeframe, cache, check
-  strategies.py    Strategy base class, SMACrossover(fast, slow), RSIStrategy, BuyAndHold
-  costs.py         CostModel (fee, half-spread, slippage)
-  engine.py        signal -> position -> PnL -> trades
-  metrics.py       cumulative return, Sharpe, drawdown
-  sweep.py         run every SMA (data_frequency, fast, slow) and RSI (period, buy_below, sell_above) model, one table per strategy
-  plotting.py      candles, signals, equity, drawdown, heatmaps
-tests/             one test file per module
-notebooks/         01_sma.ipynb, 02_rsi.ipynb
-reports/           saved charts and sweep results
-logs/LOG.md        daily log
+  config.py          load_config(): setting.yaml -> dict, with --set KEY=VALUE overrides
+  data_loader.py     download from Binance at any timeframe, cache, check
+  strategies.py      Strategy base class, SMACrossover(fast, slow), RSIStrategy, BuyAndHold
+  costs.py           CostModel (fee, half-spread, slippage)
+  engine.py          signal -> position -> PnL -> trades
+  metrics.py         cumulative return, Sharpe, drawdown
+  sweep.py           (Day 8) run every SMA (data_frequency, fast, slow) and RSI (period, buy_below, sell_above) model, one table per strategy
+  plotting/
+    style.py         dark theme and figure size, shared by every chart
+    candles.py       candlestick chart
+    signals.py       buy/sell markers (later: SMA lines, RSI panel)
+    equity.py        (Day 7) equity gross/net/Buy & Hold, drawdown below
+    heatmaps.py      (Day 8) sweep heatmaps
+  stages/            one file per stage, each has run(cfg)
+    data.py          load or download prices
+    backtest.py      one strategy through the engine -> reports/results/, reports/trades/
+    plot.py          candles + signals -> reports/figures/
+    sweep.py         (Day 8) both sweeps -> reports/sweeps/
+tests/               one test file per module
+notebooks/           (Day 9) 01_sma.ipynb, 02_rsi.ipynb
+reports/
+  figures/           saved charts
+  results/           bar-by-bar result per run
+  trades/            trades list per run
+  sweeps/            (Day 8) one table per strategy
+logs/LOG.md          daily log
 ```
+
+Two rules keep this easy to find and check:
+
+- **Modules in `src/` only define functions and classes.** Importing them runs nothing. No `if __name__ == "__main__":` blocks.
+- **Stages run things.** A stage reads its values from `cfg` (that is, `setting.yaml`), calls the modules and saves to `reports/`. Nothing is hard-coded in a stage. The YAML keys are spelled like the function arguments, so `SMACrossover(**cfg["sma"])` and `CostModel(**cfg["costs"])` need no translation.
 
 ```
 data_frequency                    -> Loader   -> prices
@@ -190,7 +212,15 @@ A common RSI mistake is holding only on bars when RSI < 30. The rule is to buy b
 **Checkpoint B**
 - [x] RSI stays between 0 and 100, and signals contain only 0 and 1
 - [x] **No-lookahead test:** signals from the first 500 rows equal the first 500 signals from the full data (build in \tests)
-- [x] On a price chart with buy and sell markers, the signals look right on both `1h` and `1d` (look at \plotting.py)
+- [x] On a price chart with buy and sell markers, the signals look right on both `1h` and `1d` (look at `src/stages/plot.py`)
+
+### Day 4: Restructure (config, main, stages)
+- [x] Move the existing code into the layout in section 3: `plotting/` package, `__main__` blocks into `stages/`, `reports/` subfolders
+- [ ] `src/config.py`: `load_config()` and `apply_override()`, with tests in `tests/test_config.py`
+- [ ] `main.py`: run stages by name or `all`, with `--set KEY=VALUE`
+- [ ] Replace each `TODO(config)` in `stages/` with the value from `cfg`
+- [ ] `save_to_csv` writes to `reports/results/` and `reports/trades/`
+- [ ] Update the structure and "how to run" parts of the README
 
 ### Day 5: Engine core
 - [x] `position = signal.shift(1)`, with the first value 0
@@ -238,7 +268,7 @@ Total: **+8.90% gross, +8.70% net**. You buy at the bar 3 open (100) and sell at
 - [x] Test each metric on a small example worked out by hand
 
 ### Day 7: Plots, default runs, lookahead demo
-- [ ] Plot equity (strategy gross, strategy net, Buy & Hold) with drawdown below it. Use a log scale for equity
+- [ ] Plot equity (strategy gross, strategy net, Buy & Hold) with drawdown below it, in `src/plotting/equity.py`. Use a log scale for equity
 - [ ] Run SMA 20/50, RSI and Buy & Hold through the same engine with the same dates and costs
 - [ ] Compare shift 0 (wrong) with shift 1 (correct)
 - [ ] Use the **train period only**. Don't look at test results yet
@@ -288,8 +318,8 @@ The main lesson is in the `1h` SMA row: 917 trades at 15 bps turn a 301% gain in
 
 - [ ] One row per model: its three parameters, gross and net return, gross and net Sharpe, max drawdown, round trips, share of time invested
 - [ ] Test: the SMA row for `1h` 20/50 and the RSI row for 14/30/70 each equal a single run of the engine
-- [ ] Run both sweeps on **train** and save the two tables to `reports/`
-- [ ] SMA heatmaps: one per `data_frequency`, `fast` against `slow`. RSI heatmaps: one per `period`, `buy_below` against `sell_above`. Use the same colour scale for all heatmaps of one strategy
+- [ ] `src/stages/sweep.py` reads the grids from `cfg["sweep"]`, runs both sweeps on **train** and saves the two tables to `reports/sweeps/`
+- [ ] SMA heatmaps: one per `data_frequency`, `fast` against `slow`. RSI heatmaps: one per `period`, `buy_below` against `sell_above`, in `src/plotting/heatmaps.py`. Use the same colour scale for all heatmaps of one strategy
 - [ ] Apply the selection rule from section 2 to each strategy and write both chosen models in the log
 - [ ] Only then run the **test** period, once. For each strategy, run the chosen model and the default model (SMA 20/50 on the same `data_frequency`, RSI 14/30/70). Add Buy & Hold
 

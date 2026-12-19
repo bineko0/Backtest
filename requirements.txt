@@ -7,7 +7,7 @@ statsmodels>=0.14.4
 # Setting
 pyyaml>=6.0
 
-# Price data download (Yahoo Finance)
+# Price data download (Binance)
 binance-historical-data>=0.1.14
 
 # Plots

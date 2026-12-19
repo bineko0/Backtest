@@ -69,7 +69,7 @@ def extract_trades(prices, result):
         # Before, there is gross, net for each bar, not for each purchase
         gross = (1 + result["gross"].iloc[entry:end + 1]).prod() - 1    # A: 1.1 x 0.9 x 1.1 - 1 = +8.9%        B: 1.1 x 0.9 x 1.0101 - 1 = 0%
         net = (1 + result["net"].iloc[entry:end +1]).prod() - 1         # A: 1.099 x 0.9 x 1.099 - 1 = +8.7%    B: -0.0909%
-        """Here calculate indirectly because costs are given in %, depend on state"""
+        # Here calculate indirectly because costs are given in %, depend on state
 
         trades.append({
             "entry_time": prices.index[entry],                                     # 02:00
@@ -87,43 +87,16 @@ def extract_trades(prices, result):
 
 def save_to_csv(result, trades, name, folder=REPORTS_DIR):
     """Save the bar-by-bar result and the trades list as two CSV files"""
-    folder.mkdir(exist_ok=True)                                 # create reports/ if missing
+    results_dir = folder/"results"
+    trades_dir = folder/"trades"
+
+    results_dir.mkdir(parents=True, exist_ok=True)
+    trades_dir.mkdir(parents=True, exist_ok=True)
     
-    result_path = folder / f"{name}_result.csv"                 # e.g. reports/sma_20_50_1h_train_result.csv
-    trades_path = folder / f"{name}_trades.csv"
-    
-    result.to_csv(result_path)                                  # keeps the time index as the first column
-    trades.to_csv(trades_path, index=False)                     # index is just 0, 1, 2... so drop it
-    
+    result_path = results_dir/f"{name}_result.csv"
+    trades_path = trades_dir/f"{name}_trades.csv"
+
+    result.to_csv(result_path)
+    trades.to_csv(trades_path, index=False)
+
     return result_path, trades_path
-
-
-if __name__ == "__main__":
-    from costs import CostModel
-    from data_loader import load_prices
-    from strategies import SMACrossover, RSIStrategy
-
-    #1: Load price
-    interval = "1h"                                             # "1d" / "1h" / "15m" -- also goes into the file name
-    prices = load_prices("BTCUSDT", "2020-01-01", "2020-12-31", interval)
-    
-    #2: Signal
-    # strategy = SMACrossover(fast=20, slow=50)
-    strategy = RSIStrategy(period=14, buy_below=30, sell_above=70)
-    signal = strategy.generate_signals(prices)                  
-
-    #3: Derive trade list from signal
-    start, end = "2019-01-01", "2019-12-31"                     # train period only
-    prices = prices.loc[start:end]                              # ...then cut prices and signal
-    signal = signal.loc[start:end]                              # so the run starts flat on 2018-08-01
-
-    result = run_backtest(prices, signal, CostModel(10,1,4).rate)     # 15 bps per side
-    trades = extract_trades(prices, result)
-
-    #4: Save to csv
-    params = "_".join(str(v) for v in vars(strategy).values())      # RSI: {"period": 14, "buy_below": 30, "sell_above": 70} -> "14_30_70"
-    name = f"{type(strategy).__name__}_{params}_{interval}_train"   # "RSIStrategy_14_30_70_1h_train"
-    for path in save_to_csv(result, trades, name):
-        print("Saved", path)
-    print(f"Bars: {len(result)}, trades: {len(trades)}, "
-          f"gross: {result['equity_gross'].iloc[-1] - 1:.1%}, net: {result['equity_net'].iloc[-1] - 1:.1%}")
