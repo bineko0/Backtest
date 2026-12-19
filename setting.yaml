@@ -6,15 +6,15 @@ data:                         # → load_prices(**cfg["data"])
   data_frequency: 1h
 
 periods:                      # signals are computed on full data, then cut to one of these
-  train: ["2022-12-01", "2022-12-31"]
+  train: ["2018-08-01", "2022-12-31"]
   test:  ["2023-01-01", "2024-12-31"]
 run_period: train             # do NOT switch to test until Day 8's selection is logged
 
 plot:
-  window: "2022-12"           # which candles to draw
+  window: "2020"           # which candles to draw
   show: false                 # false = save PNG only
 
-strategy: rsi                 # which one plot/backtest use: sma | rsi | buy_and_hold
+strategy: sma                 # which one plot/backtest use: sma | rsi | buy_and_hold
 
 sma:                          # → SMACrossover(**cfg["sma"])
   fast: 20

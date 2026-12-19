@@ -40,9 +40,11 @@ def run(cfg):
     if cfg["strategy"] == "sma":
         ax.set_title(f"{ax.get_title()}: SMA{strategy.fast}/{strategy.slow} signals")
         add_sma_lines(ax, prices, strategy, timeframe)
+
     elif cfg["strategy"] == "rsi":
         ax.set_title(f"{ax.get_title()}: RSI{strategy.period} signals")
         add_rsi_panel(fig, ax, prices, strategy, timeframe)
+    
     add_signals(ax, shown, signal.loc[timeframe])               #last on ax: its legend() then also lists the SMA lines
 
 

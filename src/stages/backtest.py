@@ -25,7 +25,7 @@ def run(cfg):
     result = run_backtest(prices, signal, cost_rate, shift)
     trades = extract_trades(prices, result)
     
-    #4: Create name, then save to csv
+    #5: Create name, then save to csv
     params = [str(v) for v in vars(strategy).values()]     # RSI -> ["14", "30", "70"], BuyAndHold -> []
     parts = [type(strategy).__name__, *params, data_frequency, period]
     if shift != 1:
