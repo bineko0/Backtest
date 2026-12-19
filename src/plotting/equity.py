@@ -10,6 +10,7 @@ def plot_equity(ax, result, benchmark):
     ax.plot(result["equity_gross"], color="deepskyblue", linewidth=1, label="Strategy gross")
     ax.plot(result["equity_net"], color="orange", linewidth=1, label="Strategy net")
     ax.plot(benchmark["equity_net"], color="white", linewidth=1, alpha=0.7, label="Buy & Hold net")
+
     ax.axhline(1, color="grey", linestyle="--", linewidth=0.8)      #starting equity: below = losing money
     ax.set_yscale("log")
     ax.set(ylabel="Equity (start = 1, log)")
@@ -23,6 +24,7 @@ def plot_drawdown(ax, result, benchmark):
 
     ax.fill_between(dd.index, dd, 0, color="orange", alpha=0.4, label="Strategy net")
     ax.plot(dd_bh, color="white", linewidth=0.8, alpha=0.7, label="Buy & Hold net")
+    
     ax.yaxis.set_major_formatter(PercentFormatter(1.0))             #-0.25 -> "-25%"
     ax.set(ylabel="Drawdown")
     ax.legend(facecolor="black", labelcolor="white", loc="lower left")

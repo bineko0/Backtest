@@ -53,14 +53,17 @@ def run(cfg):
 
     #6: Equity chart, read from the CSVs the backtest stage saved
     shift = cfg["engine"]["shift"]
+    start, end = cfg["periods"][cfg["run_period"]]
+
     result = load_result(strategy, cfg, shift)
     benchmark = load_result(BuyAndHold(), cfg)
 
     fig, (ax_eq, ax_dd) = plt.subplots(2, 1, sharex=True, height_ratios=[3, 1])
-    start, end = cfg["periods"][cfg["run_period"]]
     ax_eq.set_title(f"{ticker} {data_frequency}, {start} to {end}: equity")
+    
     plot_equity(ax_eq, result, benchmark)
     plot_drawdown(ax_dd, result, benchmark)
+    
     fig.supxlabel("Time (UTC)")
     finish_figure(fig, cfg, f"{make_name(strategy, cfg, shift)}_equity")
 

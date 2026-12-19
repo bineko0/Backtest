@@ -65,3 +65,14 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
 **Next**
 - Plot equity (strategy gross, strategy net, Buy & Hold) with drawdown below it
 - Run SMA 20/50, RSI 14/30/70 and Buy & Hold on the train period with the same dates and costs, and compare shift 0 with shift 1
+
+## 2026-12-19 (Day 4)
+
+**Done**
+
+1. **Restructure:** the project now runs from one entry point, [main.py](../main.py), and every parameter is set in one config file, [setting.yaml](../setting.yaml).
+2. **Workflow:** `main.py` → a stage in [stages/](../src/stages) → functions in `src/`. Stages only call functions. All the logic stays in the modules.
+3. **Stages:**
+   - **Data** ([data.py](../src/stages/data.py)): loads prices with `load_prices`.
+   - **Backtest** ([backtest.py](../src/stages/backtest.py)): loads prices → generates the signal → sets the cost → runs the engine, which derives the position and the result → extracts the trades → saves both to CSV → prints a summary. It does the same for Buy & Hold as the benchmark.
+   - **Plot** ([plot.py](../src/stages/plot.py)): draws the signal chart and the equity chart.

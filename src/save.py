@@ -30,6 +30,15 @@ def save_to_csv(result, trades, strategy, cfg, shift=1, folder=REPORTS_DIR):
     return name
 
 
+def save_summary(rows, name, folder=REPORTS_DIR):
+    """Save the summary table of one run: one row per engine (strategy, benchmark)"""
+    summary_dir = folder/"summary"
+    summary_dir.mkdir(parents=True, exist_ok=True)
+    path = summary_dir/f"{name}_summary.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)                # a list of dicts -> one row per dict
+    return path
+
+
 def load_result(strategy, cfg, shift=1, folder=REPORTS_DIR):
     """Read back the result saved by save_to_csv"""
     path = folder/"results"/f"{make_name(strategy, cfg, shift)}_result.csv"

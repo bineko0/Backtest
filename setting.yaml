@@ -11,7 +11,7 @@ periods:                      # signals are computed on full data, then cut to o
 run_period: train             # do NOT switch to test until Day 8's selection is logged
 
 plot:
-  window: "2020"           # which candles to draw
+  window: "2020"              # which candles to draw
   show: false                 # false = save PNG only
 
 strategy: sma                 # which one plot/backtest use: sma | rsi | buy_and_hold
