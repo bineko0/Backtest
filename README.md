@@ -2,13 +2,11 @@
 
 Tests two simple strategies on BTCUSDT and compares them with Buy & Hold, gross and net of costs.
 
-Status: **Day 4 of 10** (19 Dec 2026). Plan: [PLAN.md](PLAN.md). Daily notes: [logs/LOG.md](logs/LOG.md).
-
-- **SMA Crossover** (trend following): hold while SMA(`fast`) > SMA(`slow`).
-- **RSI** (mean reversion): buy when RSI < `buy_below`, hold until RSI > `sell_above`.
+- **SMA Crossover** (trend following): hold while SMA(fast) > SMA(slow).
+- **RSI** (mean reversion): buy when RSI < buy_below, hold until RSI > sell_above.
 - **Buy & Hold**: always hold. This is the benchmark.
 
-## Setup
+## 1. Setup
 
 ```powershell
 python -m venv .venv
@@ -17,7 +15,7 @@ pip install -r requirements.txt
 pytest                          # 37 tests, no internet needed
 ```
 
-## How to run
+## 2. How to run
 
 `main.py` is the only file you run. All parameters are in [setting.yaml](setting.yaml).
 
@@ -35,7 +33,7 @@ python main.py plot --set plot.window=2021 --set plot.show=false
 
 The first download takes a while. After that, prices are read from `data/`.
 
-## How it flows
+## 3. How it flows
 
 ```
 python main.py backtest --set strategy=rsi
@@ -61,7 +59,7 @@ Two rules:
 - Modules in `src/` only define functions and classes. Stages are the only code that runs things.
 - Stages read every value from `cfg`. YAML keys match the argument names, so `SMACrossover(**cfg["sma"])` works directly.
 
-## Structure
+## 4. Project Structure
 
 ```
 main.py              entry point: picks stages, applies --set
@@ -80,7 +78,7 @@ data/                cached prices (not in Git)
 reports/             figures/, results/, trades/
 ```
 
-## Key assumptions
+## 5. Key assumptions
 
 | | |
 |---|---|
@@ -91,13 +89,3 @@ reports/             figures/, results/, trades/
 | Costs | 15 bps per side (fee 10, half-spread 1, slippage 4), charged on each change in position |
 | Sharpe | Daily returns at every timeframe, × √365, risk-free rate 0 |
 | Missing bars | Filled with the last close (`ffill`), never `bfill` |
-
-## Progress
-
-| Part | Status |
-|---|---|
-| Data loader, strategies, costs, engine, trades, metrics | Done, tested |
-| Config, `main.py`, stages | Done, tested |
-| Equity plot, default runs, lookahead demo | Day 7 |
-| Parameter search (70 SMA + 27 RSI models) | Day 8 |
-| Notebooks | Day 9 |
