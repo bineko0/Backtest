@@ -1,0 +1,97 @@
+\documentclass[10pt,twocolumn]{article}   % 10pt text gives 12pt line spacing
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}                      % Times, for text and maths
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{makecell}
+\usepackage{dsfont}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{titlesec}
+
+% ---------- Page ----------
+\usepackage[letterpaper,
+left=0.75in,
+right=0.75in,
+top=0.75in,
+bottom=1.25in]{geometry}
+\setlength{\columnsep}{27pt}
+\setlength{\parindent}{0pt}                % every new line starts at the left margin
+\setlength{\parskip}{5pt}                  % gap between paragraphs: change only this number
+\renewcommand{\\}[1][0pt]{\par\vspace{#1}} % in body text, \\ starts a new paragraph; \\[4pt] adds 4pt more
+\setlength{\intextsep}{12pt}               % space above and below a table or figure
+\raggedbottom
+
+% ---------- Headings ----------
+\titleformat{\section}{\centering\bfseries\fontsize{12}{15}\selectfont}{\thesection}{0.5em}{}
+\titlespacing*{\section}{0pt}{12pt}{0pt}      % \parskip adds 6pt before and after
+\titleformat{\subsection}{\bfseries\fontsize{11}{13}\selectfont}{\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{6pt}{-3pt}
+
+% Red note for unfinished parts. Remove every \todo before sending.
+\newcommand{\todo}[1]{\textcolor[HTML]{C00000}{[#1]}}
+
+\begin{document}
+
+% ---------- Title block (full width) ----------
+\twocolumn[
+\begin{center}
+    \vspace*{0.5in}
+    {\bfseries\fontsize{14.5}{18}\selectfont
+    Backtesting RSI and SMA Crossover Strategies on Bitcoin:\\
+    A Comparison with Buy and Hold\par}
+    \vspace{12pt}
+    {\bfseries\fontsize{12}{15}\selectfont Le Duc Long\par}
+    \vspace{3pt}
+    {Phase 1 Report, 21 December 2026\par}
+    \vspace{24pt}
+\end{center}
+]
+
+\section{Introduction}
+This report tests whether two simple trading strategies can beat Buy and Hold on Bitcoin after trading costs. The first is the simple moving average (SMA) crossover, which follows trends: it holds Bitcoin while a fast average of the closing price is above a slow one. The second uses the relative strength index (RSI) and bets on mean reversion: it buys when the RSI falls below a lower threshold and holds until the RSI rises above an upper one. Both strategies either hold Bitcoin or stay in cash, with no short selling.\\
+We consider two cases. In the first, the strategy parameters are fixed. In the second, they are treated as a random vector.
+
+\section{Backtest Procedure}
+Every backtest follows the same five steps:
+\begin{enumerate}[leftmargin=*, topsep=0pt, itemsep=2pt, parsep=0pt]
+    \item \textbf{Data.} Collect BTCUSDT spot prices from Binance.
+    \item \textbf{Signal.} At the close of each bar, the strategy gives a signal: 1 to hold Bitcoin, 0 to stay out.
+    \item \textbf{Position.} The signal at the close of bar $t$ sets the position for bar $t+1$, and the trade is filled at the open of bar $t+1$. This avoids lookahead bias.
+    \item \textbf{Returns and trades.} From the position, derive the gross return, the net return after costs, and the list of trades.
+    \item \textbf{Metrics.} Calculate the cumulative return, Sharpe ratio and maximum drawdown, and compare them with Buy and Hold over the same period.
+\end{enumerate}
+
+We assume a cost of 15 basis points (0.15\%) for each buy or sell: 10 for the exchange fee, 1 for the half-spread and 4 for slippage. Buy and Hold pays the same cost on its single purchase.
+
+\section{Data Periods}
+The data runs from January 2018 to December 2024 and is split into three periods (Table~\ref{tab:periods}). The warm-up period gives the indicators enough price history before scoring starts, so it is not included in any result.
+
+\begin{table}[ht]
+    \centering
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        Period & Dates & Use \\
+        \midrule
+        Warm-up  & 2018/01/01 -- 2018/07/31 & Not scored \\
+        Training & 2018/08/01 -- 2022/12/31 & Choose parameters \\
+        Test     & 2023/01/01 -- 2024/12/31 & Final evaluation \\
+        \bottomrule
+    \end{tabular}
+    \caption{Warm-up, training and test periods.}
+    \label{tab:periods}
+\end{table}
+
+\section{Strategy Parameters}
+Each strategy is defined by a tuple of parameters, written $\theta$. For the SMA crossover, $\theta$ contains the number of bars in the fast and slow averages. For the RSI strategy, $\theta$ contains the RSI period and the buy and sell thresholds.\\
+Also, we test on parameter $\mu$ about the data frequency, $\mu \in \{ 1h, 15m, 30m, 1d, 4d\}$
+
+\subsection{Case 1: Fixed Parameters}
+In this case, $\theta$ is a constant. We will use the training period to choose the best tuple for each strategy, from ... candidates for the SMA crossover and 27 for RSI. We will then run the chosen tuple once on the test period, without further changes.\\
+The best tuple is the one with the highest net Sharpe ratio, averaged over the tuple and its neighbours in the parameter grid. Averaging makes it less likely that we choose a tuple that did well only by luck. Tuples with fewer than 15 completed trades are excluded.
+
+\subsection{Case 2: Random Parameters}
+In this case, $\theta$ is a random vector instead of a constant. \todo{To complete: the distribution of $\theta$, how the training period is used, and what is measured on the test period.}
+
+\end{document}

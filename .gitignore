@@ -16,9 +16,14 @@ __pycache__/
 data/*
 !data/.gitkeep
 *.csv
+!reports/sweeps/*.csv
 
 # Editor / OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+
+# LaTeX build files
+reports/build/
+*.synctex.gz

@@ -27,6 +27,7 @@ def max_drawdown(equity):
 
 def summarize(result):
     """One row for one engine"""
+    entries = (result["turnover"] == 1) & (result["position"] == 1)
     return {
         "cum_gross": cumulative_return(result["equity_gross"]),
         "cum_net": cumulative_return(result["equity_net"]),
@@ -34,4 +35,6 @@ def summarize(result):
         "sharpe_net": sharpe(daily_returns(result["equity_net"])),
         "max_dd_net": max_drawdown(result["equity_net"]),
         "buys_sells": int(result["turnover"].sum()),
+        "round_trips": int(entries.sum()),
+        "time_invested": result["position"].mean(),
     }

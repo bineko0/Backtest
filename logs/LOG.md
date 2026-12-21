@@ -76,3 +76,34 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
    - **Data** ([data.py](../src/stages/data.py)): loads prices with `load_prices`.
    - **Backtest** ([backtest.py](../src/stages/backtest.py)): loads prices → generates the signal → sets the cost → runs the engine, which derives the position and the result → extracts the trades → saves both to CSV → prints a summary. It does the same for Buy & Hold as the benchmark.
    - **Plot** ([plot.py](../src/stages/plot.py)): draws the signal chart and the equity chart.
+
+## 2026-12-21 (Day 5)
+
+**Done**
+
+1. **Sweep stage** ([sweep.py](../src/stages/sweep.py)): `python main.py sweep` runs every parameter combination on the train period and saves one results table per strategy and timeframe. The code is done, but the full sweep has not been run yet.
+   - **Goal:** choose the best parameters for each strategy on the train period, then run them once on the test period.
+   - **Train period:** 2018-08-01 to 2022-12-31. The months before it (from 2018-01-01) only warm up the indicators.
+   - **Test period:** 2023-01-01 to 2024-12-31. The sweep does not use it.
+   - **Parameters:** each strategy is tested on 5 timeframes (15m, 30m, 1h, 4h, 1d).
+
+     | Strategy | Parameters | Models per timeframe | Total |
+     |---|---|---|---|
+     | SMA | `fast` 2-100, `slow` 3-200, with `fast` < `slow` | 14,751 | 73,755 |
+     | RSI | `period` 2-30, `buy_below` 10-40, `sell_above` 60-90 | 27,869 | 139,345 |
+
+2. **Heatmap stage** ([heatmap.py](../src/stages/heatmap.py)): `python main.py heatmap` turns each sweep table into one figure, so 10 tables give 10 figures. The colour shows net Sharpe on the train period.
+   - **SMA:** `fast` against `slow`.
+   - **RSI:** `buy_below` against `sell_above`, with one small panel for each `period`.
+   - **Colours:** blue is positive, white is 0, red is negative. All 5 timeframes of a strategy share one colour scale, so their figures can be compared.
+   - **Black cells:** no valid model, or fewer than 15 round trips, which is too few to trust.
+   - **Trial run:** worked on smaller tables (SMA on 4h and 1d, RSI on 4h). The final figures need the full sweep.
+
+**Ongoing**
+- **Choose stage** ([score.py](../src/score.py)): picks one SMA model and one RSI model from a stable cluster, an area where the neighbouring models are also good, not just the single best result.
+  - **Rule:** score = average net Sharpe of the model and its neighbours − their standard deviation. The highest score across all 5 timeframes wins.
+
+**Next**
+- Finish the choose stage and its tests
+- Run the full sweep: 213,100 models, about 1 hour 40 minutes
+- Draw the 10 final heatmaps, then choose the two models

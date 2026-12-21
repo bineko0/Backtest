@@ -1,6 +1,15 @@
 # Phase 1 Plan: RSI and SMA Backtest
 
-Covers the three required exercises, a parameter search for the best SMA and RSI models, and the end-of-week-2 deliverables. The math topics (OLS, MSE gradient) are separate.
+The goal is a **final result** for each strategy: how well it works after costs, compared with Buy & Hold. There are two cases.
+
+| Case | How the parameters are chosen | Final result | Status |
+|---|---|---|---|
+| **1. Fixed** | Once, from the train period | One run on the test period (2023-2024) | **Now** |
+| **2. Weekly** | Again every week, from past data only | One joined run up to 31 Dec 2024 | Later, see section 6 |
+
+Case 2 starts only after the Case 1 final result is in the log. It needs topics I haven't learned yet, and those are listed in section 6 too.
+
+The plan also covers the three required exercises and the end-of-week-2 deliverables. The math topics (OLS, MSE gradient) are separate.
 
 Dates assume Day 1 is Wed 16 Dec 2026 and there are 10 working days, Monday to Saturday (Sundays off), ending Sat 26 Dec.
 
@@ -10,10 +19,27 @@ Dates assume Day 1 is Wed 16 Dec 2026 and there are 10 working days, Monday to S
 |---|---|
 | 1. Two strategies | RSI and SMA Crossover each turn prices into a signal, and tests pass |
 | 2. Backtest engine | One engine runs both strategies and returns trades, PnL, a summary and a plot |
-| 3. Parameter search | Each strategy is tested over a grid of its three parameters (SMA: `data_frequency`, `fast`, `slow`; RSI: `period`, `buy_below`, `sell_above`), and one model of each is chosen by a rule written down in advance |
-| 4. Performance analysis | Each notebook compares the strategy with Buy & Hold: cumulative return, Sharpe and max drawdown, gross and net |
+| 3. Parameter search | Every model in the SMA and RSI matrices is run on train, and one model of each is chosen from a stable cluster by a rule written down in advance |
+| 4. Final result, Case 1 | The chosen models are run once on test and the table below is filled in |
+| 5. Performance analysis | Each notebook explains the final result: cumulative return, Sharpe and max drawdown, gross and net, against Buy & Hold |
 
 Also due: a before/after lookahead example, a documented repo, and daily logs.
+
+### The final result table (Case 1)
+
+| Model | Net Sharpe, train | Net Sharpe, test | Cum. return, gross | Cum. return, net | Max DD, net | Round trips | Time invested |
+|---|---|---|---|---|---|---|---|
+| SMA, chosen | | | | | | | |
+| SMA 20/50 | | | | | | | |
+| SMA 34/89 | | | | | | | |
+| SMA 50/200 | | | | | | | |
+| RSI, chosen | | | | | | | |
+| RSI 14/30/70 | | | | | | | |
+| Buy & Hold | | | | | | | |
+
+Every column after the first Sharpe is measured on test. The main number is **net Sharpe on test, compared with Buy & Hold**. The other columns explain it.
+
+The three classic SMA pairs come from my mentor: some traders don't look for the best parameters, they use pairs that have held up in many market conditions. They are not chosen from our data, so they show whether the search was worth doing.
 
 ## 2. Default setup and parameters to test
 
@@ -23,7 +49,7 @@ Start with the defaults. Don't wait for answers.
 |---|---|---|
 | Asset and period | BTCUSDT spot, 2018-01-01 to 2024-12-31 | Binance only opened this pair in August 2017, so 2015 is not available. 2018 is the first full year |
 | Data source | Binance public files through `binance-historical-data` | Free, no account, and has intraday bars |
-| Timeframe | SMA parameter `data_frequency`. Default `1h` | See below |
+| Timeframe | Parameter `data_frequency` of both strategies. Default `1h` | See below |
 | Bar times | UTC, labelled by **open** time | The 10:00 bar on `1h` closes at 11:00, so its close is not known at 10:00 |
 | Direction | Long or flat (position 1 or 0) | "Sell" closes the position. No short selling |
 | SMA | Parameters `fast` and `slow`, in bars. Default 20 and 50 | See below |
@@ -34,55 +60,78 @@ Start with the defaults. Don't wait for answers.
 
 ### The parameters to test
 
-Each strategy has three parameters, and a model is one choice of all three. Nothing in the code may assume a fixed value for any of them.
+A model is one choice of a strategy's own parameters plus a timeframe (`data_frequency`). Both strategies are tested on the same five timeframes: `15m`, `30m`, `1h`, `4h` and `1d`. On each timeframe, the models of a strategy form one matrix: m × n for SMA, m × n × p for RSI. Nothing in the code may assume a fixed value for any parameter.
 
-**SMA Crossover**
+**SMA Crossover** (my mentor's matrix, about 100 × 200)
 
 | Parameter | Meaning | Values to test |
 |---|---|---|
-| `data_frequency` | Length of one bar (the timeframe) | `15m`, `30m`, `1h`, `4h`, `1d` |
-| `fast` | Bars in the fast average | 10, 20, 30, 50 |
-| `slow` | Bars in the slow average | 40, 50, 100, 200 |
+| `fast` | Bars in the fast average | 2, 3, 4, ... 100 |
+| `slow` | Bars in the slow average | 3, 4, 5, ... 200 |
 
-Only pairs with `fast < slow` are valid. That leaves 14 pairs, including 20/50 and 30/40, so 14 × 5 timeframes = **70 SMA models**.
+Only pairs with `fast < slow` are valid. That leaves 14,751 pairs, so 14,751 × 5 timeframes = **73,755 SMA models**.
 
 **RSI**
 
 | Parameter | Meaning | Values to test |
 |---|---|---|
-| `period` | Bars used to average gains and losses | 7, 14, 21 |
-| `buy_below` | Buy when RSI falls below this | 20, 25, 30 |
-| `sell_above` | Sell when RSI rises above this | 70, 75, 80 |
+| `period` | Bars used to average gains and losses | 2, 3, 4, ... 30 |
+| `buy_below` | Buy when RSI falls below this | 10, 11, 12, ... 40 |
+| `sell_above` | Sell when RSI rises above this | 60, 61, 62, ... 90 |
 
-Every combination is valid, because `buy_below` is always below `sell_above`. That gives 3 × 3 × 3 = **27 RSI models**, all on `1h`. The timeframe is not an RSI parameter: `1h` gives enough trades (279 buys and sells on train with the defaults), while `1d` gives only 11.
+Every combination is valid, because `buy_below` is always below `sell_above`. That leaves 29 × 31 × 31 = 27,869 combinations, so 27,869 × 5 timeframes = **139,345 RSI models**.
 
-In total that is **97 models**.
+In total that is **213,100 models**. The old grids (14 SMA pairs, 27 RSI models) had too few points to show a cluster.
 
 - `fast`, `slow` and `period` count **bars, not days**. SMA 20/50 covers 20 and 50 days on `1d`, but 20 and 50 hours on `1h`. These are different strategies.
-- `1m` and `1s` are an optional extra (Day 8). `1s` has 86,400 bars a day, and one month is a 60-90 MB download.
+- The search takes about 1 hour 40 minutes in total: 30 minutes for SMA and 70 for RSI. This is an estimate from timing a sample of models on this PC, and it can vary with what else is running. The `15m` matrices are the slowest: about 14 minutes for SMA and 31 for RSI.
 
 ### Choosing the best model without fooling yourself
 
-The best of 70 SMA models, or of 27 RSI models, will look good partly by luck. To find out how much is luck, judge it on data that played no part in choosing it.
+The best of 213,100 models will look good partly by luck. Two things protect us: choose a **stable cluster** and not the single best cell, then judge the choice on data that played no part in choosing it.
 
 | Period | Dates | Use |
 |---|---|---|
 | Warm-up | 2018-01-01 to 2018-07-31 | Fills the averages (SMA200 on `1d` needs 200 days). Not scored |
-| Train | 2018-08-01 to 2022-12-31 | Run all 97 models and choose one SMA model and one RSI model |
-| Test | 2023-01-01 to 2024-12-31 | Run the two chosen models **once** and report the result, good or bad |
+| Train = in-sample (IS) | 2018-08-01 to 2022-12-31 | Run all models and choose one SMA model and one RSI model |
+| Test = out-of-sample (OOS) | 2023-01-01 to 2024-12-31 | Run the chosen models **once** and report the result, good or bad |
+
+A **stable cluster** is an area of the matrix where all the models are good and similar to each other. If 20/50 is good, then 18/47 and 23/55 should be good too. One high value surrounded by poor ones is probably luck.
 
 Selection rule, fixed before the search and applied to each strategy separately:
 
-1. Drop models with fewer than 15 round trips on train.
-2. Score each remaining model by the average **net** Sharpe of itself and its neighbours in the grid: models one step away in a single parameter. For SMA that is the next `fast` or `slow` value on the same `data_frequency`. For RSI it is the next `period`, `buy_below` or `sell_above` value. A good model should sit among other good models. A single high value surrounded by poor ones is probably luck.
-3. The highest score wins.
+1. **Drop** models with fewer than 15 round trips on train.
+2. **Draw a window** around each model.
+   - SMA: `fast` ± 5 and `slow` ± 10 on the same `data_frequency`, so 11 × 21 = 231 models.
+   - RSI: `period` ± 2, `buy_below` ± 2 and `sell_above` ± 2 on the same `data_frequency`, so 5 × 5 × 5 = 125 models.
+3. **Skip** a model if its window is not full: it goes past the edge of the matrix, crosses the `fast < slow` line, or contains a dropped model.
+4. **Score** = average net Sharpe in the window − standard deviation of net Sharpe in the window. A high average means the cluster is good. A small standard deviation means it is stable.
+5. **Choose** the model with the highest score. Compare all five timeframes together.
 
-Write down any change to the grid, dates or rule before running the search. If you change the model after seeing the test result, the test period is no longer a fair test.
+Example with three models per window:
+
+| Window | Net Sharpes | Average | Std | Score |
+|---|---|---|---|---|
+| A | 0.8, 0.9, 1.0 | 0.90 | 0.08 | **0.82** |
+| B | 0.2, 2.0, 0.2 | 0.80 | 0.85 | -0.05 |
+
+B contains the best single model (2.0), but A wins because it is stable.
+
+How many models can be chosen after steps 1-3:
+
+| Strategy | `15m` | `30m` | `1h` | `4h` | `1d` |
+|---|---|---|---|---|---|
+| SMA | 11,036 | 11,036 | 11,036 | 11,036 | 493 |
+| RSI | 14,715 | 12,803 | 11,025 | 6,330 | 462 |
+
+Most `1d` models trade too rarely, and so do RSI models with extreme levels such as 10/90. RSI 14/30/70 makes 140 round trips on `1h` but only 6 on `1d`, so rule 1 drops it there. This was checked by counting trades only, without looking at any return.
+
+The window size and the "average − std" score are our own choices, not my mentor's (see the questions in section 6). Write down any change to the matrix, dates or rule **before** running the search. If you change the model after seeing the test result, the test period is no longer a fair test.
 
 ## 3. Structure and workflow
 
 ```
-main.py              the only file you run: python main.py data | backtest | plot | sweep | all
+main.py              the only file you run: python main.py data | backtest | plot | all | sweep | final
 setting.yaml         every parameter (data, periods, strategy, costs, shift, plot, sweep grids)
 src/
   config.py          load_config(): setting.yaml -> dict, with --set KEY=VALUE overrides
@@ -90,26 +139,30 @@ src/
   strategies.py      Strategy base class, SMACrossover(fast, slow), RSIStrategy, BuyAndHold
   costs.py           CostModel (fee, half-spread, slippage)
   engine.py          signal -> position -> PnL -> trades
-  metrics.py         cumulative return, Sharpe, drawdown
-  sweep.py           (Day 8) run every SMA (data_frequency, fast, slow) and RSI (period, buy_below, sell_above) model, one table per strategy
+  metrics.py         cumulative return, Sharpe, drawdown, one summary row per run
+  save.py            file names, read and write everything in reports/
+  sweep.py           (Steps 9, 11) run every SMA and RSI model, then score the clusters
   plotting/
     style.py         dark theme and figure size, shared by every chart
     candles.py       candlestick chart
-    signals.py       buy/sell markers (later: SMA lines, RSI panel)
-    equity.py        (Day 7) equity gross/net/Buy & Hold, drawdown below
-    heatmaps.py      (Day 8) sweep heatmaps
+    signals.py       buy/sell markers, SMA lines, RSI panel
+    equity.py        equity gross/net/Buy & Hold, drawdown below
+    heatmaps.py      (Step 10) sweep heatmaps
   stages/            one file per stage, each has run(cfg)
     data.py          load or download prices
     backtest.py      one strategy through the engine -> reports/results/, reports/trades/
     plot.py          candles + signals -> reports/figures/
-    sweep.py         (Day 8) both sweeps -> reports/sweeps/
+    sweep.py         (Step 9) both searches, train only -> reports/sweeps/
+    final.py         (Step 12) chosen and classic models, test only -> reports/summary/
 tests/               one test file per module
-notebooks/           (Day 9) 01_sma.ipynb, 02_rsi.ipynb
+notebooks/           (Step 13) 01_sma.ipynb, 02_rsi.ipynb
 reports/
   figures/           saved charts
   results/           bar-by-bar result per run
   trades/            trades list per run
-  sweeps/            (Day 8) one table per strategy
+  summary/           metrics per run, and the final result table
+  sweeps/            (Step 10) one table per matrix
+  report.tex         written report
 logs/LOG.md          daily log
 ```
 
@@ -127,7 +180,8 @@ fast, slow
                                                                  compounded with bar return x this bar's position
                                                -> net return = gross return - turnover x cost
                                    -> Metrics  -> summary, trades, plot
-Sweep: repeat all of this for each of the 97 models
+Search: repeat all of this for each model on train -> cluster scores -> one chosen model per strategy
+Final:  run the chosen models once on test         -> FINAL RESULT
 ```
 
 **Only the engine shifts.** Strategies return the unshifted signal. If both shift, trades are a bar late; if neither does, you have lookahead.
@@ -142,47 +196,39 @@ Repeat this loop for each step:
 
 ## 4. Timeline
 
-| Day | Date | Work | Checkpoint |
-|---|---|---|---|
-| 1 | Wed 16 Dec | Setup, decisions | |
-| 2 | Thu 17 Dec | Binance data loader, SMA signal | |
-| 3 | Fri 18 Dec | Data checks, all timeframes, strategy parameters | A: data |
-| 4 | Sat 19 Dec | RSI signal | B: signals |
-| 5 | Mon 21 Dec | Engine: position, PnL, costs | C: engine |
-| 6 | Tue 22 Dec | Trades list, metrics | |
-| 7 | Wed 23 Dec | Plots, default runs, lookahead demo | D: results |
-| 8 | Thu 24 Dec | SMA and RSI parameter search on train, then one test run | E: best model |
-| 9 | Fri 25 Dec | SMA and RSI notebooks, README | F: reports |
-| 10 | Sat 26 Dec | Review, buffer, mentor walkthrough | G: hand-in |
+The steps are in section 5.
 
-If you fall behind, cut the `1m`/`1s` extra and optional charts first, then shrink the grid. Never cut the shift, the costs, the tests or the train/test split.
+| Day | Date | Steps |
+|---|---|---|
+| 1-4 | Wed 16 - Sat 19 Dec | 1-8: data, strategies, engine, metrics, charts, default runs |
+| 5 | Mon 21 Dec | Open items from steps 1-8, then 9: search code |
+| 6 | Tue 22 Dec | 10: run the search on train |
+| 7 | Wed 23 Dec | 11: choose the models, 12: **final result, Case 1** |
+| 8 | Thu 24 Dec | 13: notebooks |
+| 9 | Fri 25 Dec | 14: README and report, then start the topics in section 6 |
+| 10 | Sat 26 Dec | 15: review and hand-in |
+
+Building Case 2 does not fit before 26 Dec unless Case 1 finishes early.
+
+If you fall behind, cut the section 6 reading and optional charts first, then the `15m` and `30m` matrices. Decide that before you run the search, not after seeing results. Never cut the shift, the costs, the tests or the train/test split.
 
 ## 5. Step by step
 
-### Day 1: Setup
-- [x] Activate the environment: `.venv\Scripts\Activate.ps1`
-- [x] Create `tests/`, `logs/LOG.md` and the empty modules in `src/`
-- [x] Add `pytest.ini` with `[pytest]` and, on the next line, `pythonpath = src`
-- [x] Send the section 2 decisions to your mentor
-- [x] Send the updated section 2: Binance, the 70 models, the train/test dates and the selection rule
+One sequence from start to finish. A box is ticked only when the code, a test or a saved file proves it. Last recheck: 21 Dec 2026.
 
-### Days 2-3: Data loader
-Boxes are ticked only for what the Binance loader does now.
+### Step 1: Setup
+- [x] Virtual environment, `requirements.txt`, and `pytest.ini` with `pythonpath = src`
+- [x] Git ignores data files, `.csv` files and `.env`
 
-- [x] Download from Binance with the ticker, dates and timeframe as arguments
-- [x] Both dates are included, so `2024-12-31` is the last day
-- [x] Handle both timestamp formats: Binance spot files use milliseconds up to 2024 and microseconds from 2025
-- [x] Cache one file per ticker, market, timeframe and period in `data/`, which Git ignores
+### Step 2: Data loader (`data_loader.py`)
+- [x] Download from Binance with ticker, dates and timeframe as arguments. Both end dates are included
+- [x] Read both timestamp formats: milliseconds up to 2024, microseconds from 2025
+- [x] Cache one file per ticker, market, timeframe and period in `data/`
 - [x] Stop if the data does not reach the first and last day
-- [x] Label times as UTC
-- [x] **Report** missing bars, then fill them with the last known close (`ffill`): open, high, low and close all equal it, and volume is 0. Binance had outages, so gaps are expected
-- [x] Report bars that don't start on a round time, then drop them and fill them like missing bars
-- [x] Never use `bfill`, because it copies future prices into the past
-- [x] Rewrite `tests/test_data_loader.py`, which is empty now. Use small made-up data, so tests need no internet
-- [x] Download all five timeframes
-
-**Checkpoint A**
-- [x] Row counts for 2018-01-01 to 2024-12-31 match:
+- [x] Label times as UTC, and drop bars that don't start on a round time
+- [x] Fill missing bars with the last close and volume 0. Never use `bfill`, because it copies future prices into the past
+- [x] Tests use small made-up data, so they need no internet
+- [x] All five timeframes are downloaded and the counts match:
 
   | Timeframe | Bars expected | Bars received | Off round times |
   |---|---|---|---|
@@ -192,37 +238,21 @@ Boxes are ticked only for what the Binance loader does now.
   | `4h` | 15,342 | 15,326 | 0 |
   | `1d` | 2,557 | 2,557 | 0 |
 
-- [x] You can explain the gaps. The largest is the outage of 8-9 February 2018. The bars after it start at odd times such as 09:28:14. All of this is in the warm-up, so it is never scored
-- [x] You can explain survivorship bias. Bitcoin is itself a survivor: we test it because it succeeded, while many other coins went to zero
-- [x] You can explain corporate actions (stock splits, dividends) and why they don't affect Bitcoin. Crypto's equivalents are forks, token swaps and delistings
+The largest gap is the Binance outage of 8-9 February 2018. It is in the warm-up, so it is never scored.
 
-### Days 2-4: Strategies
-- [x] Base class `Strategy` with `generate_signals(prices)`, returning 0 or 1 for each bar
+### Step 3: Strategies (`strategies.py`)
+- [x] `Strategy` base class: `generate_signals(prices)` returns 0 or 1 per bar and never mentions the timeframe
 - [x] `BuyAndHold`: always 1
-- [x] `SMACrossover(fast=20, slow=50)`: 1 when the fast average is above the slow one, otherwise 0. The first `slow - 1` bars are 0
-- [x] Raise `ValueError` unless `0 < fast < slow`, so a search can't run a meaningless pair
-- [x] `RSIStrategy(period=14, buy_below=30, sell_above=70)`: average gains and losses with `ewm(alpha=1/period, adjust=False, min_periods=period)`
-- [x] RSI must remember its state: 1 below `buy_below`, 0 above `sell_above`, and the previous value in between (`ffill`). Before the first signal it is 0
-- [x] Strategies never mention the timeframe. They only see bars
-- [x] Test for RSI
-- [x] Intuitive for RSI (still something missing, because plotting point out some counter-intuitive results)
+- [x] `SMACrossover`: 1 while the fast average is above the slow one. The first `slow - 1` bars are 0
+- [x] `RSIStrategy`: Wilder smoothing with `ewm(alpha=1/period, adjust=False, min_periods=period)`. Buy below `buy_below`, then **keep holding** until RSI goes above `sell_above`
+- [x] Both raise `ValueError` for impossible parameters
+- [x] Tests: hand examples, RSI stays between 0 and 100, bad RSI levels are rejected
+- [x] Test: `SMACrossover` rejects `fast >= slow`
+- [x] No-lookahead tests: signals from the first rows equal the first signals from the full data
+- [x] Those two tests use made-up prices. Now they load the real `1h` file, so `pytest` on a fresh clone would need the download
 
-A common RSI mistake is holding only on bars when RSI < 30. The rule is to buy below 30 and **keep holding** until RSI goes above 70.
-
-**Checkpoint B**
-- [x] RSI stays between 0 and 100, and signals contain only 0 and 1
-- [x] **No-lookahead test:** signals from the first 500 rows equal the first 500 signals from the full data (build in \tests)
-- [x] On a price chart with buy and sell markers, the signals look right on both `1h` and `1d` (look at `src/stages/plot.py`)
-
-### Day 4: Restructure (config, main, stages)
-- [x] Move the existing code into the layout in section 3: `plotting/` package, `__main__` blocks into `stages/`, `reports/` subfolders
-- [x] `src/config.py`: `load_config()` and `apply_override()`, with tests in `tests/test_config.py`
-- [x] `main.py`: run stages by name or `all`, with `--set KEY=VALUE`
-- [x] Replace each `TODO(config)` in `stages/` with the value from `cfg`
-- [x] `save_to_csv` writes to `reports/results/` and `reports/trades/`
-- [x] Update the structure and "how to run" parts of the README
-
-### Day 5: Engine core
+### Step 4: Costs and engine (`costs.py`, `engine.py`)
+- [x] `CostModel` adds fee, half-spread and slippage into one rate per side
 - [x] `position = signal.shift(1)`, with the first value 0
 - [x] Gross return with fills at the open:
 
@@ -233,140 +263,222 @@ A common RSI mistake is holding only on bars when RSI < 30. The rule is to buy b
   gross = (1 + prev_position * gap_return) * (1 + position * bar_return) - 1
   ```
 
-  Trades happen at the open, so the previous bar's position earns the move between bars and this bar's position earns the move within it. Crypto trades nonstop, so the move between bars is usually close to zero.
-- [x] `turnover = abs(position change)`. Count the first entry as a trade
-- [x] `net = gross - turnover * cost_rate`, where 15 bps = 0.0015
+- [x] `net = gross - turnover * cost_rate`, where turnover is the absolute change in position and includes the first entry
 - [x] `equity = (1 + returns).cumprod()`
-- [x] The engine works on bars and never mentions the timeframe
-- [x] To score one period, compute the signal on the full data first, then cut prices and signal to that period. Every run starts flat
+- [x] Test: the engine matches this hand example, at 10 bps per side:
 
-Make this your first engine test, using a cost of 10 bps per side:
+  | Bar | Open | Close | Signal | Position | Gross | Net |
+  |---|---|---|---|---|---|---|
+  | 1 | 100 | 100 | 0 | 0 | 0% | 0% |
+  | 2 | 100 | 105 | 1 | 0 | 0% | 0% |
+  | 3 | 100 | 110 | 1 | 1 | +10% | +9.9% |
+  | 4 | 110 | 99 | 0 | 1 | -10% | -10% |
+  | 5 | 108.9 | 100 | 0 | 0 | +10% | +9.9% |
 
-| Bar | Open | Close | Signal | Position | Gross | Net |
-|---|---|---|---|---|---|---|
-| 1 | 100 | 100 | 0 | 0 | 0% | 0% |
-| 2 | 100 | 105 | 1 | 0 | 0% | 0% |
-| 3 | 100 | 110 | 1 | 1 | +10% | +9.9% |
-| 4 | 110 | 99 | 0 | 1 | -10% | -10% |
-| 5 | 108.9 | 100 | 0 | 0 | +10% | +9.9% |
+  Total: **+8.90% gross, +8.70% net**. Bar 5 has position 0 but still earns +10%, because you hold until its open (108.9).
+- [x] Test: without the shift, the same example gives +10% gross. The difference is lookahead bias
+- [x] Test: with zero cost, net equals gross
+- [x] Test: changing a future price does not change any earlier result
 
-Total: **+8.90% gross, +8.70% net**. You buy at the bar 3 open (100) and sell at the bar 5 open (108.9). Bar 5 has position 0 but still earns +10%, because you hold between bars and sell at the open. Without the shift, gross becomes **+10%**. That difference is lookahead bias.
-
-**Checkpoint C (the most important one)**
-- [x] The table above passes as a test
-- [x] With zero cost, net equals gross
-- [x] Changing a future price does not change any earlier result
-- [x] You can explain why the shift exists and why it is in the engine
-
-### Day 6: Trades and metrics
-- [x] Trades list: entry date and price, exit date and price, gross and net return, time held. Entry and exit prices are **open** prices
-- [x] Mark a trade still open on the last bar as open. Don't drop it
+### Step 5: Trades and metrics (`engine.py`, `metrics.py`)
+- [x] Trades list: entry and exit time and open price, gross and net return, bars held. A trade still open on the last bar is kept and marked "open"
 - [x] Cumulative return: `equity.iloc[-1] - 1`
-- [x] Daily equity: `equity.resample("1D").last()`, whatever the timeframe. Daily returns come from this, with the first day measured from a starting equity of 1
-- [x] Sharpe: `mean / std * sqrt(365)` of daily returns. Return NaN if the standard deviation is 0
-- [x] Max drawdown: the lowest value of `daily equity / running peak - 1`, with the peak starting at 1
-- [x] Test each metric on a small example worked out by hand
+- [x] Daily equity: `equity.resample("1D").last()`. The first day is measured from a starting equity of 1
+- [x] Sharpe from daily returns: `mean / std * sqrt(365)`, or NaN if the standard deviation is 0
+- [x] Max drawdown: lowest value of `daily equity / running peak - 1`, with the peak starting at 1
+- [x] Tests: hand examples for each metric and for closed, open and no trades
 
-### Day 7: Plots, default runs, lookahead demo
-- [x] Plot equity (strategy gross, strategy net, Buy & Hold) with drawdown below it, in `src/plotting/equity.py`. Use a log scale for equity
-- [x] Run SMA 20/50, RSI and Buy & Hold through the same engine with the same dates and costs
-- [x] Compare shift 0 (wrong) with shift 1 (correct)
-- [x] Use the **train period only**. Don't look at test results yet
+### Step 6: Settings, stages and files (`config.py`, `stages/`, `save.py`, `main.py`)
+- [x] `load_config()` reads `setting.yaml`, and `--set KEY=VALUE` changes one value for one run
+- [x] `main.py` runs the stages `data`, `backtest`, `plot` or `all`
+- [x] The `backtest` stage computes the signal on the full history, then cuts to the period. It runs Buy & Hold with the same dates and costs
+- [x] `save.py` names each run and writes its result, trades, summary and figures to `reports/`
 
-**Use SMA for the lookahead demo.** RSI buys just after a fall, so without the shift it also takes that bar's loss, and lookahead makes RSI look worse. It is still a bug, and it makes a good point for your RSI notebook.
+### Step 7: Charts (`plotting/`)
+- [x] Candles with buy and sell markers, plus SMA lines or an RSI panel
+- [x] Equity on a log scale (strategy gross, strategy net, Buy & Hold) with drawdown below
+- [x] Signal charts for SMA and RSI saved on `1h`
+- [x] Signal charts for SMA and RSI saved on `1d`, and the signals look right
 
-**Checkpoint D:** compare with these reference values, from a separate quick calculation on the train period (2018-08-01 to 2022-12-31) using the section 2 defaults.
+### Step 8: Default runs and lookahead demo (train only)
+- [x] SMA 20/50, RSI 14/30/70 and Buy & Hold on `1h`: results and trades saved in `reports/`
+- [x] Summary file for RSI on `1h`
+- [x] The same three on `1d`, saved in `reports/`
+- [ ] Lookahead demo saved: SMA 20/50 on `1h` with `engine.shift=0` against shift 1 (no `shift0` file in `reports/` now, so run the last command below)
+
+Commands for the open items in steps 7 and 8:
+
+```powershell
+python main.py backtest --set strategy=rsi
+python main.py backtest plot --set data.data_frequency=1d
+python main.py backtest plot --set strategy=rsi --set data.data_frequency=1d
+python main.py backtest --set engine.shift=0
+```
+
+Values the engine gives now:
 
 | Timeframe | Run | Cum. return gross | Cum. return net | Sharpe gross | Sharpe net | Max DD net | Buys + sells |
 |---|---|---|---|---|---|---|---|
 | `1h` | Buy & Hold | 116% | 115% | 0.61 | 0.61 | -76.6% | 1 |
-| `1h` | SMA 20/50, shift 1 | 301% | **1.3%** | 0.89 | 0.25 | -70.4% | 917 |
-| `1h` | SMA 20/50, shift 0 (wrong) | 1,375% | 273% | 1.51 | 0.85 | -52.9% | 917 |
-| `1h` | RSI, shift 1 | -70% | -80% | -0.23 | -0.41 | -81.1% | 279 |
-| `1h` | RSI, shift 0 (wrong) | -99.8% | -99.9% | -2.47 | -2.65 | -99.9% | 279 |
+| `1h` | SMA 20/50, shift 1 | 312% | **3.7%** | 0.90 | 0.26 | -70.1% | 919 |
+| `1h` | SMA 20/50, shift 0 (wrong) | 1,423% | 284% | 1.52 | 0.87 | -52.5% | 919 |
+| `1h` | RSI, shift 1 | -70% | -80% | -0.24 | -0.43 | -81.7% | 279 |
+| `1h` | RSI, shift 0 (wrong) | -99.8% | -99.9% | -2.47 | -2.66 | -99.9% | 279 |
 | `1d` | Buy & Hold | 118% | 117% | 0.61 | 0.61 | -76.6% | 1 |
 | `1d` | SMA 20/50, shift 1 | 373% | 348% | 0.95 | 0.93 | -58.6% | 35 |
 | `1d` | SMA 20/50, shift 0 (wrong) | 428% | 402% | 1.00 | 0.98 | -54.5% | 35 |
 | `1d` | RSI, shift 1 | -28% | -29% | 0.07 | 0.06 | -50.4% | 11 |
 | `1d` | RSI, shift 0 (wrong) | -79% | -80% | -0.44 | -0.45 | -80.4% | 11 |
 
-For a large difference, check the shift, the RSI smoothing, the first-entry cost and the dates, in that order. Don't adjust the code just to match.
+- On `1h`, 919 trades at 15 bps turn SMA's 312% gain into almost nothing. That is why models are chosen on net results.
+- Use SMA for the demo. RSI buys just after a fall, so without the shift it also takes that bar's loss, and lookahead makes it look worse.
 
-The main lesson is in the `1h` SMA row: 917 trades at 15 bps turn a 301% gain into almost nothing. Shorter timeframes trade more often, so always choose on net results.
+### Step 9: Search code (`sweep.py`, `stages/sweep.py`)
+- [x] Send my mentor the matrices and selection rule (section 2) and the questions in section 6
+- [x] Replace the `sweep` block in `setting.yaml`. Each range is first value, last value, step, and the last value is included:
 
-### Day 8: Parameter search
-- [ ] `run_sma_sweep(data_frequencies, fasts, slows, start, end, cost)` in `src/sweep.py`:
-
-  ```python
-  for data_frequency in data_frequencies:
-      prices = load_prices("BTCUSDT", "2018-01-01", "2024-12-31", data_frequency)
-      for fast, slow in product(fasts, slows):     # from itertools
-          if fast >= slow:
-              continue
-          signal = SMACrossover(fast, slow).generate_signals(prices)
-          # cut to start:end, run the engine, add one row of metrics
+  ```yaml
+  sweep:
+    min_round_trips: 15
+    sma:
+      data_frequency: [15m, 30m, 1h, 4h, 1d]
+      fast: [2, 100, 1]
+      slow: [3, 200, 1]
+      window: [5, 10]          # steps each way: fast, slow
+    rsi:
+      data_frequency: [15m, 30m, 1h, 4h, 1d]
+      period: [2, 30, 1]
+      buy_below: [10, 40, 1]
+      sell_above: [60, 90, 1]
+      window: [2, 2, 2]        # steps each way: period, buy_below, sell_above
   ```
 
-- [ ] `run_rsi_sweep(periods, buy_belows, sell_aboves, start, end, cost)` in the same file, on `1h` prices:
+- [x] Add `round_trips` (number of entries) and `time_invested` (average position) to `summarize()`, with tests
+- [x] `run_sma_sweep(prices, fasts, slows, start, end, cost_rate)`, for one timeframe:
 
   ```python
-  prices = load_prices("BTCUSDT", "2018-01-01", "2024-12-31", "1h")
-  for period, buy_below, sell_above in product(periods, buy_belows, sell_aboves):
-      signal = RSIStrategy(period, buy_below, sell_above).generate_signals(prices)
-      # cut to start:end, run the engine, add one row of metrics
+  for fast, slow in product(fasts, slows):         # from itertools
+      if fast >= slow:
+          continue
+      signal = SMACrossover(fast, slow).generate_signals(prices)     # full history first
+      result = run_backtest(prices.loc[start:end], signal.loc[start:end], cost_rate)
+      rows.append({"fast": fast, "slow": slow, **summarize(result)})
   ```
 
-- [ ] One row per model: its three parameters, gross and net return, gross and net Sharpe, max drawdown, round trips, share of time invested
-- [ ] Test: the SMA row for `1h` 20/50 and the RSI row for 14/30/70 each equal a single run of the engine
-- [ ] `src/stages/sweep.py` reads the grids from `cfg["sweep"]`, runs both sweeps on **train** and saves the two tables to `reports/sweeps/`
-- [ ] SMA heatmaps: one per `data_frequency`, `fast` against `slow`. RSI heatmaps: one per `period`, `buy_below` against `sell_above`, in `src/plotting/heatmaps.py`. Use the same colour scale for all heatmaps of one strategy
-- [ ] Apply the selection rule from section 2 to each strategy and write both chosen models in the log
-- [ ] Only then run the **test** period, once. For each strategy, run the chosen model and the default model (SMA 20/50 on the same `data_frequency`, RSI 14/30/70). Add Buy & Hold
+- [x] `run_rsi_sweep(prices, periods, buy_belows, sell_aboves, start, end, cost_rate)`: the same loop with three parameters, also for one timeframe. The stage calls both functions once per timeframe
+- [x] Test: one row of each sweep equals a single run of the engine (SMA 20/50 and RSI 14/30/70)
+- [x] The `sweep` stage always uses `cfg["periods"]["train"]`, never `run_period`, and saves one file per matrix as soon as it finishes
+- [x] Add `sweep` to `main.py`, but not to `all`
+- [x] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`
 
-Optional, after everything else works:
-- [ ] `1m` on the same dates: about 3.7 million bars. The loader converts timestamps one row at a time, so make that step faster first
-- [ ] `1s` on a single month. Report it separately and don't rank it with the others, because the dates differ
+### Step 10: Run the search on train
+- [ ] Five SMA tables with 14,751 rows each and five RSI tables with 27,869 rows each in `reports/sweeps/`
+- [ ] SMA heatmaps (`plotting/heatmaps.py`): one per `data_frequency`, `fast` against `slow`, coloured by net Sharpe (code done, final figures need the full tables)
+- [ ] RSI heatmaps: one figure per `data_frequency`, with one small panel per `period` (29 panels), `buy_below` against `sell_above` (code done, final figures need the full tables)
+- [x] One colour scale for all heatmaps of a strategy, centred on 0
 
-**Checkpoint E**
-- [ ] The SMA table has 70 rows and the RSI table has 27, all scored on the same dates
-- [ ] Both choices were logged before the test run
-- [ ] You can explain the difference between the train and test Sharpe
+### Step 11: Choose the models
+- [ ] `cluster_scores(matrix, window)` in `sweep.py`. `matrix` holds net Sharpe, with NaN for invalid or dropped models:
 
-### Day 9: Notebooks and README
-Import from `src/` in the notebooks and don't copy engine code into them. Use the same outline in both:
+  ```python
+  shape = [2 * steps + 1 for steps in window]              # (5, 10) -> 11 x 21
+  axes = tuple(range(-len(shape), 0))                      # the window's own axes
+  windows = np.lib.stride_tricks.sliding_window_view(matrix, shape)
+  scores = windows.mean(axis=axes) - windows.std(axis=axes)
+  ```
+
+  One NaN makes the whole window NaN, which is rule 3. The same code works for RSI's three parameters. `scores[0, 0]` belongs to the model in the **middle** of the first window, `matrix[5, 10]`, not to `matrix[0, 0]`.
+- [ ] Test it on a small matrix worked out by hand, including one window with a NaN
+- [ ] Apply the selection rule and mark each chosen model and its window on the heatmap
+- [ ] Write both choices in the log with score, average and std, then **commit**. The commit time proves the choice came before the test run
+
+### Step 12: Final result, Case 1
+- [ ] Add a `final` block to `setting.yaml` with every model in the final result table. The classic parameters use the `data_frequency` of the chosen model of the same strategy
+- [ ] `stages/final.py` runs them **once** on the test period and saves `reports/summary/final_case1.csv`. Like `sweep`, it stays out of `all`
+- [ ] Equity and drawdown chart on test for each chosen model
+- [ ] Fill in the final result table in section 1. Git ignores the `.csv`, so this is the copy that is kept
+
+### Step 13: Notebooks (`01_sma.ipynb`, `02_rsi.ipynb`)
+Import from `src/` and don't copy engine code. Both use this outline:
 
 1. The idea, the rule and the parameters
 2. Data and assumptions, including costs
 3. Signals on a price chart
-4. Results table (gross, net, Buy & Hold) and equity/drawdown plot
-5. Lookahead: shift 0 against shift 1
-6. Parameter search: heatmaps, the chosen model, and train against test
-7. Analysis: when it works, when it fails, what costs do, and limitations
+4. Default run against Buy & Hold, with equity and drawdown
+5. Lookahead demo
+6. Search: heatmaps, stable cluster, chosen model
+7. **Final result**, and train against test
+8. Analysis and limitations
 
-Questions to answer in the analysis:
-- [ ] Does the chosen model still beat Buy & Hold on the test period? If not, why not?
-- [ ] How does the timeframe change the number of trades and the gap between gross and net?
-- [ ] Are the good models next to each other in the heatmap, or scattered?
-- [ ] Is the drawdown smaller than Buy & Hold, and is it worth any lost return?
-- [ ] Are there enough trades to trust the result? On train, RSI on `1d` trades only 11 times
-- [ ] What happens to net Sharpe at 30 and 50 bps?
-
-README: purpose, structure, setup, how to run, assumptions, results table, limitations.
-
-**Checkpoint F**
 - [ ] Both notebooks run from top to bottom with *Restart Kernel and Run All*
-- [ ] Every number in the text matches the output
+- [ ] The analysis answers these questions:
+  - Does the chosen model beat Buy & Hold on test? Does it beat the classic parameters? If not, why not?
+  - Are the good models next to each other in the heatmap, or scattered? Is the cluster in the same place on every timeframe?
+  - How does the timeframe change the number of trades and the gap between gross and net?
+  - Is the drawdown smaller than Buy & Hold, and is it worth any lost return?
+  - Are there enough trades to trust the result?
+  - What happens to net Sharpe at 30 and 50 bps?
+  - 2023-2024 was mostly a rising market. How does that affect a strategy that is sometimes out of the market?
 
-### Day 10: Review and hand-in
-**Checkpoint G**
-- [ ] A fresh clone works using only the README
-- [ ] `pytest` passes
+### Step 14: README and report
+- [ ] README: add the `sweep` and `final` stages, the final result table and the limitations
+- [ ] `reports/report.tex`: new matrices, selection rule and final result table in Case 1. Describe Case 2 as planned work
+- [ ] Every number in the README, report and notebooks matches the output
+
+### Step 15: Review and hand-in
+- [ ] A fresh clone works using only the README, and `pytest` passes there
 - [ ] No data files or secrets are committed
-- [ ] Logs are up to date
+- [ ] The log is up to date
+- [ ] You can answer the questions in section 7 without notes
 - [ ] `local` is merged into `main` on GitHub
-- [ ] You can answer the questions below without notes
 
-## 6. Questions your mentor may ask
+## 6. Later: Case 2 and topics to learn
+
+Don't start building this until the Case 1 final result is in the log.
+
+### Case 2: parameters updated weekly
+
+My mentor's point: when the data changes, the good cluster moves, so the parameters should move with it.
+
+Every week:
+
+1. Take only data from **before** Monday 00:00 UTC.
+2. Score the whole matrix on that data and find the stable cluster with the same rule as Case 1.
+3. Trade the chosen model from Monday to Sunday.
+4. Move forward one week. Repeat until 31 Dec 2024.
+
+Then join the weekly signals into one long signal and run the engine **once** on it. The engine doesn't change, and switching models costs money only when the position really changes. The final result is this whole run against Buy & Hold on the same dates.
+
+There is no fixed train and test period here, but one rule stays: **a week is never traded with parameters chosen from that same week.** That would be lookahead. Done correctly, every traded week is out-of-sample. This method is called walk-forward.
+
+To decide before running it:
+
+| Decision | Suggestion | Why |
+|---|---|---|
+| How much past data to choose from | The last 52 weeks, chosen again every week | One week is too short: SMA 20/50 on `1h` makes only about 4 buys and sells a week, so its weekly Sharpe is mostly noise |
+| First traded week | Monday 5 Aug 2019 | The first Monday with 52 weeks of scored data before it (from 2018-08-01) |
+| Comparing with Case 1 | Also report Case 2 on 2023-2024 alone | The two cases can only be compared on the same dates |
+
+By then the 2023-2024 result of Case 1 is already known, so fix these decisions before the first Case 2 run and don't adjust them afterwards.
+
+### Topics to learn
+
+From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce part of the overfitting bias.
+
+| Topic | In short | Where it will be used |
+|---|---|---|
+| Overfitting bias | The best of many models looks better than it really is | The reason for everything below |
+| In-sample / out-of-sample (IS/OOS) | Choose on one part of the data, judge on another. Case 1 already does the simplest version (train and test). Still to learn: walk-forward, which repeats the split many times | Case 2 |
+| Monte Carlo simulation | Shuffle or resample the returns or trades thousands of times to see what luck alone can produce | Check whether a final result is better than luck, in both cases |
+| Market regimes | Periods when the market behaves differently: rising, falling, sideways | Split the results by regime. 20/50, 34/89 and 50/200 can be poor in one regime but stable overall |
+
+### Questions for my mentor
+
+1. Is "average − standard deviation of net Sharpe in a window" a good way to find a stable cluster, or do you use another way?
+2. In Case 2, how much past data should each weekly choice use?
+3. Is Case 2 expected by 26 Dec, or can it come after Phase 1?
+
+## 7. Questions your mentor may ask
 
 1. Where could lookahead enter this project, and how do you prove it doesn't?
 2. Why multiply by √365 here and not √252? Why use daily returns even for hourly bars?
@@ -375,11 +487,17 @@ README: purpose, structure, setup, how to run, assumptions, results table, limit
 5. Why can RSI be below 30 while the price keeps falling?
 6. Which strategy is momentum/trend following, and which is mean reversion?
 7. Which of your assumptions is least realistic?
-8. You tested 97 models. How do you know the best one isn't just lucky?
-9. Why can't you choose the model on the test period?
-10. Why is SMA 20/50 on `1h` a different strategy from SMA 20/50 on `1d`?
+8. You tested 213,100 models. How do you know the best one isn't just lucky?
+9. What is a stable cluster, and why not choose the model with the highest Sharpe?
+10. Why can't you choose the model on the test period?
+11. Why is SMA 20/50 on `1h` a different strategy from SMA 20/50 on `1d`?
+12. Why might SMA 20/50 beat your chosen model on the test period?
+13. Why does the engine do the shift, and not the strategies?
+14. Why are there gaps in the data, and why fill them with the last close?
+15. What is survivorship bias, and does it affect this project? (Bitcoin is itself a survivor: many other coins went to zero)
+16. Why don't stock splits and dividends matter here? What are crypto's equivalents? (Forks, token swaps, delistings)
 
-## 7. Daily log template
+## 8. Daily log template
 
 ```
 ## YYYY-MM-DD (Day N)
