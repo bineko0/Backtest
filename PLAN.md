@@ -86,6 +86,14 @@ In total that is **213,100 models**. The old grids (14 SMA pairs, 27 RSI models)
 - `fast`, `slow` and `period` count **bars, not days**. SMA 20/50 covers 20 and 50 days on `1d`, but 20 and 50 hours on `1h`. These are different strategies.
 - The search takes about 1 hour 40 minutes in total: 30 minutes for SMA and 70 for RSI. This is an estimate from timing a sample of models on this PC, and it can vary with what else is running. The `15m` matrices are the slowest: about 14 minutes for SMA and 31 for RSI.
 
+  | Timeframe | SMA (14,751 models) | RSI (27,869 models) |
+  |---|---|---|
+  | `15m` | 19 minutes | 44 minutes |
+  | `30m` | 10 minutes | 18 minutes |
+  | `1h` | 5 minutes | 12 minutes |
+  | `4h` | 4 minutes | 7 minutes |
+  | `1d` | 3 minutes | 5 minutes |
+
 ### Choosing the best model without fooling yourself
 
 The best of 213,100 models will look good partly by luck. Two things protect us: choose a **stable cluster** and not the single best cell, then judge the choice on data that played no part in choosing it.
