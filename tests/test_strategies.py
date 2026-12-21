@@ -3,7 +3,6 @@ import pandas as pd
 import pytest
 
 from strategies import BuyAndHold, RSIStrategy, SMACrossover
-from data_loader import load_prices
 
 
 def make_price(closes):

@@ -3,8 +3,9 @@
     python main.py data
     python main.py backtest
     python main.py plot
-    python main.py all
+    python main.py all (for three stages above)
     python main.py backtest --set strategy=rsi --set engine.shift=0
+    python main.py sweep
 """
 
 import argparse
@@ -14,14 +15,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent/"src"))      #put src/ first in search list
 
 from config import load_config
-from stages import backtest, data, plot
+from stages import backtest, data, plot, sweep
 
 STAGES = {
     "data": data.run,
     "backtest": backtest.run,
     "plot": plot.run,
+    "sweep": sweep.run,
 }
-
+ALL = ["data", "backtest", "plot"]
 def main():
     parser = argparse.ArgumentParser(description="Run stages of the backtest")
     parser.add_argument("stages", nargs="+", choices=[*STAGES, "all"])
@@ -29,7 +31,7 @@ def main():
     args = parser.parse_args()
 
     cfg = load_config(overrides=args.overrides)
-    names = list(STAGES) if "all" in args.stages else args.stages
+    names = ALL if "all" in args.stages else args.stages
     for name in names:
         print(f"=== {name}")
         STAGES[name](cfg)                       #call function data(cfg), backtest(cfg), plot(cfg)

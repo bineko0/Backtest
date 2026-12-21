@@ -43,6 +43,7 @@ def test_drawdown_series():
 def test_summarize():
     dates = pd.date_range("2020-01-01", periods=5, freq="D", tz="UTC")
     result = pd.DataFrame({
+         "position": [0, 0, 1, 1, 0],
         "equity_gross": [1.0, 1.0, 1.10, 0.99, 1.089],
         "equity_net": [1.0, 1.0, 1.099, 0.9891, 1.0870209],
         "turnover": [0, 0, 1, 0, 1],
@@ -52,3 +53,5 @@ def test_summarize():
     assert row["cum_net"] == pytest.approx(0.0870209)
     assert row["max_dd_net"] == pytest.approx(-0.10)                # 0.9891 / 1.099 - 1
     assert row["buys_sells"] == 2
+    assert row["round_trips"] == 1
+    assert row["time_invested"] == pytest.approx(0.4)               # 2 of 5 bars

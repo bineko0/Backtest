@@ -56,3 +56,12 @@ def finish_figure(fig, cfg, name, folder=REPORTS_DIR):
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)                                              # free memory, since nothing will show it
     print("Saved", path)
+
+
+def save_sweep(table, name, folder=REPORTS_DIR):
+    """Save one matrix of the search: one row per model"""
+    sweeps_dir = folder/"sweeps"
+    sweeps_dir.mkdir(parents=True, exist_ok=True)
+    path = sweeps_dir/f"{name}.csv"
+    table.to_csv(path, index=False)
+    return path

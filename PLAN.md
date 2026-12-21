@@ -302,9 +302,9 @@ The largest gap is the Binance outage of 8-9 February 2018. It is in the warm-up
 
 ### Step 8: Default runs and lookahead demo (train only)
 - [x] SMA 20/50, RSI 14/30/70 and Buy & Hold on `1h`: results and trades saved in `reports/`
-- [ ] Summary file for RSI on `1h` (only the shift 0 one exists now)
-- [ ] The same three on `1d`, saved in `reports/`
-- [ ] Lookahead demo saved: SMA 20/50 on `1h` with `engine.shift=0` against shift 1
+- [x] Summary file for RSI on `1h` (only the shift 0 one exists now)
+- [x] The same three on `1d`, saved in `reports/`
+- [x] Lookahead demo saved: SMA 20/50 on `1h` with `engine.shift=0` against shift 1
 
 Commands for the open items in steps 7 and 8:
 
@@ -334,8 +334,8 @@ Values the engine gives now:
 - Use SMA for the demo. RSI buys just after a fall, so without the shift it also takes that bar's loss, and lookahead makes it look worse.
 
 ### Step 9: Search code (`sweep.py`, `stages/sweep.py`)
-- [ ] Send my mentor the matrices and selection rule (section 2) and the questions in section 6
-- [ ] Replace the `sweep` block in `setting.yaml`. Each range is first value, last value, step, and the last value is included:
+- [x] Send my mentor the matrices and selection rule (section 2) and the questions in section 6
+- [x] Replace the `sweep` block in `setting.yaml`. Each range is first value, last value, step, and the last value is included:
 
   ```yaml
   sweep:
@@ -353,8 +353,8 @@ Values the engine gives now:
       window: [2, 2, 2]        # steps each way: period, buy_below, sell_above
   ```
 
-- [ ] Add `round_trips` (number of entries) and `time_invested` (average position) to `summarize()`, with tests
-- [ ] `run_sma_sweep(prices, fasts, slows, start, end, cost_rate)`, for one timeframe:
+- [x] Add `round_trips` (number of entries) and `time_invested` (average position) to `summarize()`, with tests
+- [x] `run_sma_sweep(prices, fasts, slows, start, end, cost_rate)`, for one timeframe:
 
   ```python
   for fast, slow in product(fasts, slows):         # from itertools
@@ -365,11 +365,11 @@ Values the engine gives now:
       rows.append({"fast": fast, "slow": slow, **summarize(result)})
   ```
 
-- [ ] `run_rsi_sweep(prices, periods, buy_belows, sell_aboves, start, end, cost_rate)`: the same loop with three parameters, also for one timeframe. The stage calls both functions once per timeframe
-- [ ] Test: one row of each sweep equals a single run of the engine (SMA 20/50 and RSI 14/30/70)
-- [ ] The `sweep` stage always uses `cfg["periods"]["train"]`, never `run_period`, and saves one file per matrix as soon as it finishes
-- [ ] Add `sweep` to `main.py`, but not to `all`
-- [ ] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`
+- [x] `run_rsi_sweep(prices, periods, buy_belows, sell_aboves, start, end, cost_rate)`: the same loop with three parameters, also for one timeframe. The stage calls both functions once per timeframe
+- [x] Test: one row of each sweep equals a single run of the engine (SMA 20/50 and RSI 14/30/70)
+- [x] The `sweep` stage always uses `cfg["periods"]["train"]`, never `run_period`, and saves one file per matrix as soon as it finishes
+- [x] Add `sweep` to `main.py`, but not to `all`
+- [x] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`
 
 ### Step 10: Run the search on train
 - [ ] Five SMA tables with 14,751 rows each and five RSI tables with 27,869 rows each in `reports/sweeps/`
