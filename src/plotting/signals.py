@@ -24,6 +24,7 @@ def add_sma_lines(ax, prices, strategy, timeframe):
 def add_rsi_panel(fig, ax, prices, strategy, timeframe):
     """Add a panel under the price chart with the RSI and its buy/sell levels"""
     rsi = strategy.compute_rsi(prices)
+    ax.set_ylim(ax.get_ylim())                                  #freeze the price axis before adding the panel
 
     grid = fig.add_gridspec(4, 1)                               #split the figure into 4 rows
     ax.set_subplotspec(grid[:3])                                #price chart shrinks to the top 3 rows

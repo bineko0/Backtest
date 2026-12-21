@@ -247,9 +247,9 @@ The largest gap is the Binance outage of 8-9 February 2018. It is in the warm-up
 - [x] `RSIStrategy`: Wilder smoothing with `ewm(alpha=1/period, adjust=False, min_periods=period)`. Buy below `buy_below`, then **keep holding** until RSI goes above `sell_above`
 - [x] Both raise `ValueError` for impossible parameters
 - [x] Tests: hand examples, RSI stays between 0 and 100, bad RSI levels are rejected
-- [ ] Test: `SMACrossover` rejects `fast >= slow`
+- [x] Test: `SMACrossover` rejects `fast >= slow`
 - [x] No-lookahead tests: signals from the first rows equal the first signals from the full data
-- [ ] Those two tests use made-up prices. Now they load the real `1h` file, so `pytest` on a fresh clone would need the download
+- [x] Those two tests use made-up prices. Now they load the real `1h` file, so `pytest` on a fresh clone would need the download
 
 ### Step 4: Costs and engine (`costs.py`, `engine.py`)
 - [x] `CostModel` adds fee, half-spread and slippage into one rate per side
@@ -298,7 +298,7 @@ The largest gap is the Binance outage of 8-9 February 2018. It is in the warm-up
 - [x] Candles with buy and sell markers, plus SMA lines or an RSI panel
 - [x] Equity on a log scale (strategy gross, strategy net, Buy & Hold) with drawdown below
 - [x] Signal charts for SMA and RSI saved on `1h`
-- [ ] Signal charts for SMA and RSI saved on `1d`, and the signals look right
+- [x] Signal charts for SMA and RSI saved on `1d`, and the signals look right
 
 ### Step 8: Default runs and lookahead demo (train only)
 - [x] SMA 20/50, RSI 14/30/70 and Buy & Hold on `1h`: results and trades saved in `reports/`

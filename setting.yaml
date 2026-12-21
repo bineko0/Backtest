@@ -14,7 +14,7 @@ plot:
   window: "2020"              # which candles to draw
   show: false                 # false = save PNG only
 
-strategy: sma                 # which one plot/backtest use: sma | rsi | buy_and_hold
+strategy: rsi                 # which one plot/backtest use: sma | rsi | buy_and_hold
 
 sma:                          # → SMACrossover(**cfg["sma"])
   fast: 20
