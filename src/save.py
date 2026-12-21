@@ -30,6 +30,12 @@ def save_to_csv(result, trades, strategy, cfg, shift=1, folder=REPORTS_DIR):
     return name
 
 
+def load_result(strategy, cfg, shift=1, folder=REPORTS_DIR):
+    """Read back the result saved by save_to_csv"""
+    path = folder/"results"/f"{make_name(strategy, cfg, shift)}_result.csv"
+    return pd.read_csv(path, index_col=0, parse_dates=True)     # time column -> index, as timestamps
+
+
 def save_summary(rows, name, folder=REPORTS_DIR):
     """Save the summary table of one run: one row per engine (strategy, benchmark)"""
     summary_dir = folder/"summary"
@@ -39,15 +45,10 @@ def save_summary(rows, name, folder=REPORTS_DIR):
     return path
 
 
-def load_result(strategy, cfg, shift=1, folder=REPORTS_DIR):
-    """Read back the result saved by save_to_csv"""
-    path = folder/"results"/f"{make_name(strategy, cfg, shift)}_result.csv"
-    return pd.read_csv(path, index_col=0, parse_dates=True)     # time column -> index, as timestamps
-
-
-def finish_figure(fig, cfg, name, folder=REPORTS_DIR):
-    """Tilt dates; if not showing on screen, save to reports/figures/ and close"""
-    fig.autofmt_xdate()
+def finish_figure(fig, cfg, name, folder=REPORTS_DIR, dates=True):
+    """Tilt dates (if any); if not showing on screen, save to reports/figures/ and close"""
+    if dates:
+        fig.autofmt_xdate()
     if cfg["plot"]["show"]:
         return                                                  # the stage calls plt.show() once at the end
     figures_dir = folder/"figures"
@@ -65,3 +66,8 @@ def save_sweep(table, name, folder=REPORTS_DIR):
     path = sweeps_dir/f"{name}.csv"
     table.to_csv(path, index=False)
     return path
+
+
+def load_sweep(name, folder=REPORTS_DIR):
+    """Read back one matrix saved by save_sweep"""
+    return pd.read_csv(folder/"sweeps"/f"{name}.csv")

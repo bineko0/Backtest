@@ -302,9 +302,9 @@ The largest gap is the Binance outage of 8-9 February 2018. It is in the warm-up
 
 ### Step 8: Default runs and lookahead demo (train only)
 - [x] SMA 20/50, RSI 14/30/70 and Buy & Hold on `1h`: results and trades saved in `reports/`
-- [x] Summary file for RSI on `1h` (only the shift 0 one exists now)
+- [x] Summary file for RSI on `1h`
 - [x] The same three on `1d`, saved in `reports/`
-- [x] Lookahead demo saved: SMA 20/50 on `1h` with `engine.shift=0` against shift 1
+- [ ] Lookahead demo saved: SMA 20/50 on `1h` with `engine.shift=0` against shift 1 (no `shift0` file in `reports/` now, so run the last command below)
 
 Commands for the open items in steps 7 and 8:
 
@@ -373,9 +373,9 @@ Values the engine gives now:
 
 ### Step 10: Run the search on train
 - [ ] Five SMA tables with 14,751 rows each and five RSI tables with 27,869 rows each in `reports/sweeps/`
-- [ ] SMA heatmaps (`plotting/heatmaps.py`): one per `data_frequency`, `fast` against `slow`, coloured by net Sharpe
-- [ ] RSI heatmaps: one figure per `data_frequency`, with one small panel per `period` (29 panels), `buy_below` against `sell_above`
-- [ ] One colour scale for all heatmaps of a strategy, centred on 0
+- [ ] SMA heatmaps (`plotting/heatmaps.py`): one per `data_frequency`, `fast` against `slow`, coloured by net Sharpe (code done, final figures need the full tables)
+- [ ] RSI heatmaps: one figure per `data_frequency`, with one small panel per `period` (29 panels), `buy_below` against `sell_above` (code done, final figures need the full tables)
+- [x] One colour scale for all heatmaps of a strategy, centred on 0
 
 ### Step 11: Choose the models
 - [ ] `cluster_scores(matrix, window)` in `sweep.py`. `matrix` holds net Sharpe, with NaN for invalid or dropped models:

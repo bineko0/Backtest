@@ -6,6 +6,7 @@
     python main.py all (for three stages above)
     python main.py backtest --set strategy=rsi --set engine.shift=0
     python main.py sweep
+    python main.py heatmap
 """
 
 import argparse
@@ -15,13 +16,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent/"src"))      #put src/ first in search list
 
 from config import load_config
-from stages import backtest, data, plot, sweep
+from stages import backtest, data, heatmap, plot, sweep
 
 STAGES = {
     "data": data.run,
     "backtest": backtest.run,
     "plot": plot.run,
     "sweep": sweep.run,
+    "heatmap": heatmap.run,
 }
 ALL = ["data", "backtest", "plot"]
 def main():

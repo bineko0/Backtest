@@ -5,7 +5,7 @@ import pytest
 from engine import run_backtest
 from metrics import summarize
 from strategies import RSIStrategy, SMACrossover
-from sweep import expand_range, run_rsi_sweep, run_sma_sweep
+from sweep import drop_rare_models, expand_range, run_rsi_sweep, run_sma_sweep, to_matrix
 from config import load_config
 from save import save_sweep
 
@@ -76,3 +76,26 @@ def test_save_sweep_writes_one_row_per_model(tmp_path):
     assert path == tmp_path/"sweeps"/"sma_1d.csv"
     pd.testing.assert_frame_equal(pd.read_csv(path), table)                     # reads back the same table
 
+
+def make_table():
+    return pd.DataFrame({
+        "fast": [2,2,2,3,3,4],
+        "slow": [3,4,5,4,5,5],
+        "round_trips": [900, 300, 100, 200, 50, 2],
+        "sharpe_net": [-6.0, -0.6, 0.3, 0.6, 1.2, 1.8]
+    })
+
+
+def test_drop_rare_models_blanks_sharpe_but_keeps_the_row():
+    table = drop_rare_models(make_table(), 15)              #drop all models whose round_trips < 15
+    assert len(table) == 6
+    np.testing.assert_array_equal(table["sharpe_net"], [-6.0, -0.6, 0.3, 0.6, 1.2, np.nan])
+
+
+def test_to_matrix_matches_hand_example():
+    matrix = to_matrix(drop_rare_models(make_table(), 15), "fast", "slow")
+    assert matrix.index.tolist() == [2, 3, 4]                       # rows = fast
+    assert matrix.columns.tolist() == [3, 4, 5]                     # columns = slow
+    np.testing.assert_array_equal(matrix, [[-6.0,   -0.6,   0.3],
+                                           [np.nan,  0.6,   1.2],
+                                           [np.nan, np.nan, np.nan]])

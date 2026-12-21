@@ -36,3 +36,12 @@ def run_rsi_sweep(prices, periods, buy_belows, sell_aboves, start, end, cost_rat
         strategy = RSIStrategy(period, buy_below, sell_above)
         rows.append(run_model(strategy, prices, start, end, cost_rate))
     return pd.DataFrame(rows)
+
+
+def drop_rare_models(table, min_round_trips):
+    enough = table["round_trips"] >= min_round_trips
+    return table.assign(sharpe_net=table["sharpe_net"].where(enough))       # keep if round_trips >= 15, else NaN
+
+
+def to_matrix(table, row, column):
+    return table.pivot(index=row, columns=column, values="sharpe_net")      # turn into matrix

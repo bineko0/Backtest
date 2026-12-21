@@ -13,7 +13,7 @@ def run(cfg):
 
     #2: SMA, one matrix per timeframe
     sma = cfg["sweep"]["sma"]                   
-    fasts = expand_range(*sma["fast"])         # expand_range([2, 100, 1])
+    fasts = expand_range(*sma["fast"])          # expand_range([2, 100, 1])
     slows = expand_range(*sma["slow"])          # expand_range([3, 200, 1])
 
     
