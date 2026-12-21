@@ -49,7 +49,7 @@ Start with the defaults. Don't wait for answers.
 |---|---|---|
 | Asset and period | BTCUSDT spot, 2018-01-01 to 2024-12-31 | Binance only opened this pair in August 2017, so 2015 is not available. 2018 is the first full year |
 | Data source | Binance public files through `binance-historical-data` | Free, no account, and has intraday bars |
-| Timeframe | SMA parameter `data_frequency`. Default `1h` | See below |
+| Timeframe | Parameter `data_frequency` of both strategies. Default `1h` | See below |
 | Bar times | UTC, labelled by **open** time | The 10:00 bar on `1h` closes at 11:00, so its close is not known at 10:00 |
 | Direction | Long or flat (position 1 or 0) | "Sell" closes the position. No short selling |
 | SMA | Parameters `fast` and `slow`, in bars. Default 20 and 50 | See below |
@@ -60,19 +60,18 @@ Start with the defaults. Don't wait for answers.
 
 ### The parameters to test
 
-Each strategy has three parameters, and a model is one choice of all three. The models of a strategy form a matrix (m × n × p). Nothing in the code may assume a fixed value for any parameter.
+A model is one choice of a strategy's own parameters plus a timeframe (`data_frequency`). Both strategies are tested on the same five timeframes: `15m`, `30m`, `1h`, `4h` and `1d`. On each timeframe, the models of a strategy form one matrix: m × n for SMA, m × n × p for RSI. Nothing in the code may assume a fixed value for any parameter.
 
-**SMA Crossover** (my mentor's matrix, about 100 × 200, one per timeframe)
+**SMA Crossover** (my mentor's matrix, about 100 × 200)
 
 | Parameter | Meaning | Values to test |
 |---|---|---|
 | `fast` | Bars in the fast average | 2, 3, 4, ... 100 |
 | `slow` | Bars in the slow average | 3, 4, 5, ... 200 |
-| `data_frequency` | Length of one bar (the timeframe) | `15m`, `30m`, `1h`, `4h`, `1d` |
 
 Only pairs with `fast < slow` are valid. That leaves 14,751 pairs, so 14,751 × 5 timeframes = **73,755 SMA models**.
 
-**RSI** (on `1h` only)
+**RSI**
 
 | Parameter | Meaning | Values to test |
 |---|---|---|
@@ -80,16 +79,16 @@ Only pairs with `fast < slow` are valid. That leaves 14,751 pairs, so 14,751 × 
 | `buy_below` | Buy when RSI falls below this | 10, 11, 12, ... 40 |
 | `sell_above` | Sell when RSI rises above this | 60, 61, 62, ... 90 |
 
-Every combination is valid, because `buy_below` is always below `sell_above`. That gives 29 × 31 × 31 = **27,869 RSI models**. They all use `1h`, which gives enough trades (279 buys and sells on train with the defaults), while `1d` gives only 11.
+Every combination is valid, because `buy_below` is always below `sell_above`. That leaves 29 × 31 × 31 = 27,869 combinations, so 27,869 × 5 timeframes = **139,345 RSI models**.
 
-In total that is **101,624 models**. The old grids (14 SMA pairs, 27 RSI models) had too few points to show a cluster.
+In total that is **213,100 models**. The old grids (14 SMA pairs, 27 RSI models) had too few points to show a cluster.
 
 - `fast`, `slow` and `period` count **bars, not days**. SMA 20/50 covers 20 and 50 days on `1d`, but 20 and 50 hours on `1h`. These are different strategies.
-- The search is fast enough as it is. Measured on this PC with the current engine, one full SMA matrix takes about 14 minutes on `15m`, 7 on `30m`, 3 on `1h` and 2 each on `4h` and `1d`. The RSI matrix takes about 18. Total: about 50 minutes.
+- The search takes about 1 hour 40 minutes in total: 30 minutes for SMA and 70 for RSI. This is an estimate from timing a sample of models on this PC, and it can vary with what else is running. The `15m` matrices are the slowest: about 14 minutes for SMA and 31 for RSI.
 
 ### Choosing the best model without fooling yourself
 
-The best of 73,755 models will look good partly by luck. Two things protect us: choose a **stable cluster** and not the single best cell, then judge the choice on data that played no part in choosing it.
+The best of 213,100 models will look good partly by luck. Two things protect us: choose a **stable cluster** and not the single best cell, then judge the choice on data that played no part in choosing it.
 
 | Period | Dates | Use |
 |---|---|---|
@@ -104,10 +103,10 @@ Selection rule, fixed before the search and applied to each strategy separately:
 1. **Drop** models with fewer than 15 round trips on train.
 2. **Draw a window** around each model.
    - SMA: `fast` ± 5 and `slow` ± 10 on the same `data_frequency`, so 11 × 21 = 231 models.
-   - RSI: `period` ± 2, `buy_below` ± 2 and `sell_above` ± 2, so 5 × 5 × 5 = 125 models.
+   - RSI: `period` ± 2, `buy_below` ± 2 and `sell_above` ± 2 on the same `data_frequency`, so 5 × 5 × 5 = 125 models.
 3. **Skip** a model if its window is not full: it goes past the edge of the matrix, crosses the `fast < slow` line, or contains a dropped model.
 4. **Score** = average net Sharpe in the window − standard deviation of net Sharpe in the window. A high average means the cluster is good. A small standard deviation means it is stable.
-5. **Choose** the model with the highest score. For SMA, compare all five timeframes together.
+5. **Choose** the model with the highest score. Compare all five timeframes together.
 
 Example with three models per window:
 
@@ -118,7 +117,14 @@ Example with three models per window:
 
 B contains the best single model (2.0), but A wins because it is stable.
 
-How many models can be chosen after steps 1-3: 11,036 on each of `15m`, `30m`, `1h` and `4h`, only 493 on `1d`, and 11,025 for RSI. Most `1d` models trade too rarely, and so do RSI models with extreme levels such as 10/90. This was checked by counting trades only, without looking at any return.
+How many models can be chosen after steps 1-3:
+
+| Strategy | `15m` | `30m` | `1h` | `4h` | `1d` |
+|---|---|---|---|---|---|
+| SMA | 11,036 | 11,036 | 11,036 | 11,036 | 493 |
+| RSI | 14,715 | 12,803 | 11,025 | 6,330 | 462 |
+
+Most `1d` models trade too rarely, and so do RSI models with extreme levels such as 10/90. RSI 14/30/70 makes 140 round trips on `1h` but only 6 on `1d`, so rule 1 drops it there. This was checked by counting trades only, without looking at any return.
 
 The window size and the "average − std" score are our own choices, not my mentor's (see the questions in section 6). Write down any change to the matrix, dates or rule **before** running the search. If you change the model after seeing the test result, the test period is no longer a fair test.
 
@@ -340,7 +346,7 @@ Values the engine gives now:
       slow: [3, 200, 1]
       window: [5, 10]          # steps each way: fast, slow
     rsi:
-      data_frequency: 1h
+      data_frequency: [15m, 30m, 1h, 4h, 1d]
       period: [2, 30, 1]
       buy_below: [10, 40, 1]
       sell_above: [60, 90, 1]
@@ -359,16 +365,16 @@ Values the engine gives now:
       rows.append({"fast": fast, "slow": slow, **summarize(result)})
   ```
 
-- [ ] `run_rsi_sweep(prices, periods, buy_belows, sell_aboves, start, end, cost_rate)`: the same loop with three parameters
+- [ ] `run_rsi_sweep(prices, periods, buy_belows, sell_aboves, start, end, cost_rate)`: the same loop with three parameters, also for one timeframe. The stage calls both functions once per timeframe
 - [ ] Test: one row of each sweep equals a single run of the engine (SMA 20/50 and RSI 14/30/70)
 - [ ] The `sweep` stage always uses `cfg["periods"]["train"]`, never `run_period`, and saves one file per matrix as soon as it finishes
 - [ ] Add `sweep` to `main.py`, but not to `all`
 - [ ] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`
 
 ### Step 10: Run the search on train
-- [ ] Five SMA tables with 14,751 rows each and one RSI table with 27,869 rows in `reports/sweeps/`
+- [ ] Five SMA tables with 14,751 rows each and five RSI tables with 27,869 rows each in `reports/sweeps/`
 - [ ] SMA heatmaps (`plotting/heatmaps.py`): one per `data_frequency`, `fast` against `slow`, coloured by net Sharpe
-- [ ] RSI heatmaps: one small panel per `period` (29 panels), `buy_below` against `sell_above`
+- [ ] RSI heatmaps: one figure per `data_frequency`, with one small panel per `period` (29 panels), `buy_below` against `sell_above`
 - [ ] One colour scale for all heatmaps of a strategy, centred on 0
 
 ### Step 11: Choose the models
@@ -387,7 +393,7 @@ Values the engine gives now:
 - [ ] Write both choices in the log with score, average and std, then **commit**. The commit time proves the choice came before the test run
 
 ### Step 12: Final result, Case 1
-- [ ] Add a `final` block to `setting.yaml` with every model in the final result table. The classic SMA pairs use the `data_frequency` of the chosen SMA model
+- [ ] Add a `final` block to `setting.yaml` with every model in the final result table. The classic parameters use the `data_frequency` of the chosen model of the same strategy
 - [ ] `stages/final.py` runs them **once** on the test period and saves `reports/summary/final_case1.csv`. Like `sweep`, it stays out of `all`
 - [ ] Equity and drawdown chart on test for each chosen model
 - [ ] Fill in the final result table in section 1. Git ignores the `.csv`, so this is the copy that is kept
@@ -481,7 +487,7 @@ From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce
 5. Why can RSI be below 30 while the price keeps falling?
 6. Which strategy is momentum/trend following, and which is mean reversion?
 7. Which of your assumptions is least realistic?
-8. You tested 101,624 models. How do you know the best one isn't just lucky?
+8. You tested 213,100 models. How do you know the best one isn't just lucky?
 9. What is a stable cluster, and why not choose the model with the highest Sharpe?
 10. Why can't you choose the model on the test period?
 11. Why is SMA 20/50 on `1h` a different strategy from SMA 20/50 on `1d`?
