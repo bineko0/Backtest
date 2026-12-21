@@ -12,7 +12,7 @@ Tests two simple strategies on BTCUSDT and compares them with Buy & Hold, gross 
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pytest                          # 37 tests, no internet needed
+pytest                          # 39 tests, no internet needed
 ```
 
 ## 2. How to run
@@ -46,7 +46,7 @@ python main.py backtest --set strategy=rsi
       ├─ cut prices and signal to cfg["periods"][cfg["run_period"]]
       ├─ engine.run_backtest(prices, signal, cost, shift)  ->  result (position, gross, net, equity)
       ├─ engine.extract_trades(prices, result)             ->  trades
-      └─ engine.save_to_csv(...)                           ->  reports/results/, reports/trades/
+      └─ save.save_to_csv(...)                             ->  reports/results/, reports/trades/
 ```
 
 | Stage | Calls | Output |
@@ -71,11 +71,12 @@ src/
   costs.py           CostModel: fee + half-spread + slippage
   engine.py          signal -> position -> returns -> trades
   metrics.py         cumulative return, Sharpe, max drawdown
-  plotting/          style.py, candles.py, signals.py
+  save.py            names each run, reads and writes files in reports/
+  plotting/          style.py, candles.py, signals.py, equity.py
   stages/            data.py, backtest.py, plot.py (each has run(cfg))
 tests/               one test file per module
 data/                cached prices (not in Git)
-reports/             figures/, results/, trades/
+reports/             figures/, results/, trades/, summary/
 ```
 
 ## 5. Key assumptions
