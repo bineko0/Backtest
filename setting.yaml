@@ -36,6 +36,7 @@ engine:
 
 sweep:                        # each range: [first, last, step], last included
   min_round_trips: 15
+  n_jobs: 18                  # processes: 20 logical cores - 2, so PC not overload
   sma:
     data_frequency: [15m, 30m, 1h, 4h, 1d]
     fast: [2, 100, 1]

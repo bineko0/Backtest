@@ -471,7 +471,7 @@ This phase is built on `local`, which is now for Case 2 only. Steps 14 and 15 pr
 
 The Case 1 search ran on one core and took about 1 hour 40 minutes. This PC has 20 logical cores. Models don't depend on each other, so they can run at the same time in separate processes. Case 2 runs every model on every chunk, so it needs this most. Do this step while the Case 1 `sweep` stage and its saved tables still exist, so the new code can be checked against them.
 
-- [ ] `make_sma_models(fasts, slows)` and `make_rsi_models(periods, buy_belows, sell_aboves)`: the list of strategy objects of one matrix. They take the loops out of `run_sma_sweep` and `run_rsi_sweep`:
+- [x] `make_sma_models(fasts, slows)` and `make_rsi_models(periods, buy_belows, sell_aboves)`: the list of strategy objects of one matrix. They take the loops out of `run_sma_sweep` and `run_rsi_sweep`:
 
   ```python
   def make_sma_models(fasts, slows):
@@ -482,7 +482,7 @@ The Case 1 search ran on one core and took about 1 hour 40 minutes. This PC has 
               for period, buy_below, sell_above in product(periods, buy_belows, sell_aboves)]
   ```
 
-- [ ] `run_parallel(job, strategies, n_jobs)`: `job(strategy)` for every model, spread over `n_jobs` processes, with the results in the same order as `strategies`:
+- [x] `run_parallel(job, strategies, n_jobs)`: `job(strategy)` for every model, spread over `n_jobs` processes, with the results in the same order as `strategies`:
 
   ```python
   from concurrent.futures import ProcessPoolExecutor
@@ -495,16 +495,21 @@ The Case 1 search ran on one core and took about 1 hour 40 minutes. This PC has 
           return list(pool.map(job, strategies, chunksize=chunksize))
   ```
 
-- [ ] `job` is `run_model` with everything except the strategy filled in: `partial(run_model, prices=prices, start=start, end=end, cost_rate=cost_rate)` (`partial` is from `functools`). Each process needs its own copy of `prices`. With `chunksize`, the copy is sent once per batch of models, not once per model
-- [ ] Two Windows rules, written in the docstring:
+- [x] `job` is `run_model` with everything except the strategy filled in: `partial(run_model, prices=prices, start=start, end=end, cost_rate=cost_rate)` (`partial` is from `functools`). Each process needs its own copy of `prices`. With `chunksize`, the copy is sent once per batch of models, not once per model
+- [x] Two Windows rules, written in the docstring:
   - Windows starts each process as a fresh Python that imports `main.py` again. The pool must only start from code under `if __name__ == "__main__":`, which `main.py` already has
   - `job` must be a function defined at the top of a module, such as `run_model`. A `lambda`, or a function defined inside a test, can't be sent to another process
-- [ ] Add `n_jobs: 18` to the `sweep` block: 20 logical cores minus 2, so the PC stays usable while it runs
-- [ ] The `sweep` stage builds the models and calls `run_parallel`, then `pd.DataFrame(rows)`. Delete `run_sma_sweep` and `run_rsi_sweep`
-- [ ] Tests: rewrite the sweep tests for the new functions (the hand example, and one row equals a single run). Add a test that `n_jobs=2` gives the same table as `n_jobs=1` on a small matrix of made-up prices. `make_sma_models` and `make_rsi_models` give 14,751 and 27,869 models from `setting.yaml`
-- [ ] Check on real data: rerun SMA on `4h` (4 minutes on one core) and compare with the saved `reports/sweeps/sma_4h.csv` using `pd.testing.assert_frame_equal`. The tables must be equal
-- [ ] Time SMA `4h` with `n_jobs` 1, 6, 12 and 18, and write the times here. Expect less than an 18× speed-up: starting processes and sending `prices` take time, and logical cores are not all full cores
-- [ ] Commit
+- [x] Add `n_jobs: 18` to the `sweep` block: 20 logical cores minus 2, so the PC stays usable while it runs
+- [x] The `sweep` stage builds the models and calls `run_parallel`, then `pd.DataFrame(rows)`. Delete `run_sma_sweep` and `run_rsi_sweep`
+- [x] Tests: rewrite the sweep tests for the new functions (the hand example, and one row equals a single run). Add a test that `n_jobs=2` gives the same table as `n_jobs=1` on a small matrix of made-up prices. `make_sma_models` and `make_rsi_models` give 14,751 and 27,869 models from `setting.yaml`
+- [x] Check on real data: rerun SMA on `4h` (4 minutes on one core) and compare with the saved `reports/sweeps/sma_4h.csv` using `pd.testing.assert_frame_equal`. The tables must be equal
+- [x] Time SMA `4h` with `n_jobs` 1, 6, 12 and 18, and write the times here. Expect less than an 18× speed-up: starting processes and sending `prices` take time, and logical cores are not all full cores
+  | n_jobs | Time | Speed-up |
+  |---|---|---|
+  | 1  | 62s | 1× |
+  | 6  | 17s | 3.6× |
+  | 12 | 14s | 4.4× |
+  | 18 | 16s | 3.9× |
 
 ### Step 15: Remove the code only Case 1 needs
 

@@ -1,3 +1,5 @@
+from functools import partial
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -5,7 +7,7 @@ import pytest
 from engine import run_backtest
 from metrics import summarize
 from strategies import RSIStrategy, SMACrossover
-from sweep import drop_rare_models, expand_range, run_rsi_sweep, run_sma_sweep, to_matrix
+from sweep import drop_rare_models, expand_range, make_rsi_models, make_sma_models, run_model, run_parallel, to_matrix
 from config import load_config
 from save import save_sweep
 
@@ -20,13 +22,19 @@ def make_random_prices(n=500):
     return make_prices(100 * (1 + rng.normal(0, 0.02, size=n)).cumprod())
 
 
+def run_table(models, prices, start, end, cost_rate, n_jobs=1):
+    """What the sweep stage does, for a test: every model -> one table"""
+    job = partial(run_model, prices=prices, start=start, end=end, cost_rate=cost_rate)
+    return pd.DataFrame(run_parallel(job, models, n_jobs))
+
+
 def test_expand_range_includes_last_value():
     assert list(expand_range(2, 5, 1)) == [2, 3, 4, 5]
 
 
 def test_sma_sweep_matches_hand_example():
     prices = make_prices([100, 80, 100, 120, 114, 102.6])
-    table = run_sma_sweep(prices, [1, 2], [2, 3], "2020-01-03", "2020-01-06", 0.001)
+    table = run_table(make_sma_models([1, 2], [2, 3]), prices, "2020-01-03", "2020-01-06", 0.001)
 
     assert table[["fast", "slow"]].values.tolist() == [[1, 2], [1, 3], [2, 3]]      # (2, 2) skipped
     assert table["cum_gross"].tolist() == pytest.approx([0.14, 0.026, -0.145])
@@ -46,7 +54,7 @@ def check_row(row, strategy, prices, start, end):
 
 def test_sma_sweep_row_equals_single_run():
     prices = make_random_prices()
-    table = run_sma_sweep(prices, [19, 20, 21], [49, 50, 51], "2020-04-10", "2021-05-14", 0.0015)
+    table = run_table(make_sma_models([19, 20, 21], [49, 50, 51]), prices, "2020-04-10", "2021-05-14", 0.0015)
     assert len(table) == 9                                  # 3 x 3
     row = table[(table["fast"] == 20) & (table["slow"] == 50)].iloc[0]
     check_row(row, SMACrossover(20, 50), prices, "2020-04-10", "2021-05-14")
@@ -54,10 +62,27 @@ def test_sma_sweep_row_equals_single_run():
 
 def test_rsi_sweep_row_equals_single_run():
     prices = make_random_prices()
-    table = run_rsi_sweep(prices, [13, 14], [29, 30], [70, 71], "2020-04-10", "2021-05-14", 0.0015)
+    table = run_table(make_rsi_models([13, 14], [29, 30], [70, 71]), prices, "2020-04-10", "2021-05-14", 0.0015)
     assert len(table) == 8                                  # 2 x 2 x 2
     row = table[(table["period"] == 14) & (table["buy_below"] == 30) & (table["sell_above"] == 70)].iloc[0]
     check_row(row, RSIStrategy(14, 30, 70), prices, "2020-04-10", "2021-05-14")
+
+
+def test_two_processes_give_the_same_table_as_one():
+    prices = make_random_prices()
+    models = make_sma_models([19, 20, 21], [49, 50, 51])
+    one = run_table(models, prices, "2020-04-10", "2021-05-14", 0.0015, n_jobs=1)
+    two = run_table(models, prices, "2020-04-10", "2021-05-14", 0.0015, n_jobs=2)
+    pd.testing.assert_frame_equal(one, two)             # same numbers, same row order
+
+
+def test_setting_yaml_gives_the_planned_number_of_models():
+    sweep = load_config()["sweep"]
+    sma, rsi = sweep["sma"], sweep["rsi"]
+    assert len(make_sma_models(expand_range(*sma["fast"]), expand_range(*sma["slow"]))) == 14751
+    assert len(make_rsi_models(expand_range(*rsi["period"]),
+                               expand_range(*rsi["buy_below"]),
+                               expand_range(*rsi["sell_above"]))) == 27869
 
 
 def test_setting_yaml_gives_the_planned_number_of_models():

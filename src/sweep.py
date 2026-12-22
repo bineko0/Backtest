@@ -1,7 +1,5 @@
-"""run every model of one matrix through the engine, for one timeframe"""
+from concurrent.futures import ProcessPoolExecutor
 from itertools import product
-
-import pandas as pd
 
 from engine import run_backtest
 from metrics import summarize
@@ -18,26 +16,6 @@ def run_model(strategy, prices, start, end, cost_rate):
     return {**vars(strategy),**summarize(result)}
 
 
-def run_sma_sweep(prices, fasts, slows, start, end, cost_rate):
-    """Every valid (fast, slow) pair"""
-    rows = []
-    for fast, slow in product(fasts, slows):
-        if fast >= slow:
-            continue
-        strategy = SMACrossover(fast,slow)
-        rows.append(run_model(strategy, prices, start, end, cost_rate))
-    return pd.DataFrame(rows)
-
-
-def run_rsi_sweep(prices, periods, buy_belows, sell_aboves, start, end, cost_rate):
-    """Every (period, buy_below, sell_above) combination"""
-    rows = []
-    for (period, buy_below, sell_above) in product(periods, buy_belows, sell_aboves):
-        strategy = RSIStrategy(period, buy_below, sell_above)
-        rows.append(run_model(strategy, prices, start, end, cost_rate))
-    return pd.DataFrame(rows)
-
-
 def drop_rare_models(table, min_round_trips):
     enough = table["round_trips"] >= min_round_trips
     return table.assign(sharpe_net=table["sharpe_net"].where(enough))       # keep if round_trips >= 15, else NaN
@@ -45,3 +23,28 @@ def drop_rare_models(table, min_round_trips):
 
 def to_matrix(table, row, column):
     return table.pivot(index=row, columns=column, values="sharpe_net")      # turn into matrix
+
+
+def make_sma_models(fasts, slows):                                          
+    return [SMACrossover(fast, slow) for fast, slow in product(fasts, slows) if fast < slow]
+
+
+def make_rsi_models(periods, buy_belows, sell_aboves):
+    return [RSIStrategy(period, buy_below, sell_above)
+            for period, buy_below, sell_above in product(periods, buy_belows, sell_aboves)]
+
+
+def run_parallel(job, models, n_jobs):                              # 18 graders for 14 751 papers
+    """job(model) for every model, on n_jobs processes; results in the same order as models
+
+    Two Windows rules:
+    - Windows starts each process as a fresh Python that imports main.py again, so the pool
+      must only start from code under `if __name__ == "__main__":`
+    - job must be a function defined at the top of a module (like run_model, or a partial of it).
+      A lambda or a function defined inside another function can't be sent to another process"""
+    
+    if n_jobs == 1:                                                 # 1 grader => run 1 core
+        return [job(model) for model in models]                     
+    chunksize = max(1, len(models) // (n_jobs*4))                   # stack of 204 papers => 72 stacks
+    with ProcessPoolExecutor(max_workers=n_jobs) as pool:           # pool = set of 18 graders
+        return list(pool.map(job, models, chunksize=chunksize))     # wait then combine to original list
