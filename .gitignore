@@ -16,7 +16,10 @@ __pycache__/
 data/*
 !data/.gitkeep
 *.csv
-!reports/sweeps/*.csv
+
+# Report file
+!reports/**/*.csv
+reports/results/
 
 # Editor / OS
 .vscode/

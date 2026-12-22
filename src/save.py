@@ -71,3 +71,29 @@ def save_sweep(table, name, folder=REPORTS_DIR):
 def load_sweep(name, folder=REPORTS_DIR):
     """Read back one matrix saved by save_sweep"""
     return pd.read_csv(folder/"sweeps"/f"{name}.csv")
+
+
+FINAL_DIR = REPORTS_DIR/"final"
+
+
+def save_final_csv(table, name, subfolder=""):
+    """Save one table of the final stage to reports/final/<subfolder>/<name>.csv"""
+    folder = FINAL_DIR/subfolder                                # subfolder "" -> reports/final itself
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder/f"{name}.csv"
+    pd.DataFrame(table).to_csv(path, index=False)               # a list of dicts or a DataFrame
+    print("Saved", path)
+    return path
+
+
+def save_final_figure(fig, cfg, name, subfolder=""):
+    """Tilt dates; if not showing on screen, save to reports/final/<subfolder>/<name>.png and close"""
+    fig.autofmt_xdate()
+    if cfg["plot"]["show"]:
+        return                                                  # the stage calls plt.show() once at the end
+    folder = FINAL_DIR/subfolder
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder/f"{name}.png"
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print("Saved", path)
