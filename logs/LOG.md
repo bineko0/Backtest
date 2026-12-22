@@ -104,12 +104,12 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
 **Done**
 
 1. **Full sweep:** ran all 213,100 models and drew the 10 final heatmaps.
-2. **Score** ([score.py](../src/score.py)): gives each model a score from its window, the block of neighbouring models around it. This favours a stable area of good models over one lucky result.
+2. **Score** ([score.py](../src/score.py)): gives each model a score from its window - the block of neighbouring models around it. This favours a stable area of good models over one lucky result.
    - **Rule:** score = average net Sharpe of the window − its standard deviation.
+   - **No score:** a model gets none if its window is not full.
    - **Window:** SMA ±5 `fast` and ±10 `slow` (11 × 21 = 231 models). RSI ±2 on each parameter (5 × 5 × 5 = 125 models). Both are set in [setting.yaml](../setting.yaml).
-   - **No score:** a model gets none if its window is not full, because it sits near the edge of the grid or a neighbour was dropped for having fewer than 15 round trips.
    - **Choose:** for each strategy, the model with the highest score across all 5 timeframes wins.
-3. **Marks** ([marks.py](../src/plotting/marks.py)): on the winning timeframe's heatmap, a gold star marks the chosen model and a gold box outlines its window. The RSI window spans 5 periods, so its box is drawn on each of those 5 panels.
+3. **Marks** ([marks.py](../src/plotting/marks.py)): on the winning timeframe's heatmap, a gold star marks the chosen model and a gold box outlines its window.
 4. **Choose stage** ([choose.py](../src/stages/choose.py)): `python main.py choose` scores the sweep tables, saves each chosen model to `reports/sweeps/chosen_sma.csv` and `chosen_rsi.csv`, and saves the marked heatmaps.
 5. **Chosen models** (train period, net of costs):
 
@@ -117,3 +117,25 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
    |---|---|---|---|---|---|---|---|---|---|
    | SMA | 4h | `fast` 14, `slow` 190 | 1.21 | 1.115 | 0.090 | 1.026 | +683% | −44% | 48 |
    | RSI | 15m | `period` 21, `buy_below` 38, `sell_above` 83 | 0.53 | 0.479 | 0.064 | 0.415 | +69% | −80% | 46 |
+
+   The choices were committed (`10c31c0`) before any test run.
+
+6. **Final stage** ([final.py](../src/stages/final.py)): `python main.py final` runs every model listed in the `final` block of [setting.yaml](../setting.yaml).
+   - **Models:** the two chosen models and one classic baseline for each strategy (SMA 20/50, RSI 14/30/70) on the same timeframe as the chosen model, plus Buy & Hold.
+
+(test period 2023-01-01 to 2024-12-31, net of costs, run once):
+
+   | Model | Net Sharpe, train | Net Sharpe, test | Return, gross | Return, net | Max drawdown, net | Round trips | Time invested |
+   |---|---|---|---|---|---|---|---|
+   | SMA, chosen (14/190, 4h) | 1.21 | 1.70 | +246% | +224% | −30.8% | 21 | 62% |
+   | SMA 20/50 (4h) | 0.47 | 1.38 | +173% | +138% | −25.2% | 46 | 56% |
+   | RSI, chosen (21/38/83, 15m) | 0.53 | 1.81 | +370% | +341% | −24.8% | 22 | 97% |
+   | RSI 14/30/70 (15m) | −0.60 | −0.19 | +62% | −18% | −37.5% | 226 | 47% |
+   | Buy & Hold (4h) | 0.61 | **2.02** | +466% | +465% | −26.2% | 1 | 100% |
+
+   - **Against Buy & Hold:** both chosen models lose on net Sharpe (1.70 and 1.81 against 2.02) and on return.
+   - **Against the classic parameters:** both chosen models win (1.70 against 1.38, and 1.81 against −0.19), so the search was better than using the defaults.
+   - **Why:** BTC rose about 5.6 times in 2023-2024. A long-or-flat strategy only beats Buy & Hold by being out during falls, so in a market that mostly rose, time out of the market cost return. The SMA drawdown was even deeper than Buy & Hold, because it exits after part of a fall has already happened.
+   - **Costs:** RSI 14/30/70 makes 226 round trips, and costs turn its +62% gross into −18% net.
+   - **Train against test:** every model has a higher Sharpe on test than on train, Buy & Hold included. The test market was easier, not the strategies better. On train, which includes the falls of 2018 and 2022, SMA chosen beat Buy & Hold (1.21 against 0.61).
+

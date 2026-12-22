@@ -16,7 +16,36 @@ __pycache__/
 data/*
 !data/.gitkeep
 *.csv
+
+# Reports: ignore every generated figure/CSV, then re-include only the important ones
+# (*.csv above already ignores all CSVs; the "!" lines below bring the chosen ones back)
+reports/figures/*.png
+
+# 1. figures: test equity, chosen heatmaps, train equity of the 2 final models
+!reports/figures/final_rsi_15m_test_equity.png
+!reports/figures/final_sma_4h_test_equity.png
+!reports/figures/heatmap_rsi_15m_chosen.png
+!reports/figures/heatmap_sma_4h_chosen.png
+!reports/figures/RSIStrategy_21_38_83_15m_train_equity.png
+!reports/figures/SMACrossover_14_190_4h_train_equity.png
+
+# 2. results: Buy & Hold + 2 final models
+!reports/results/BuyAndHold_*_train_result.csv
+!reports/results/RSIStrategy_21_38_83_15m_train_result.csv
+!reports/results/SMACrossover_14_190_4h_train_result.csv
+
+# 3. summary: final case + 2 final models
+!reports/summary/final_case1_summary.csv
+!reports/summary/RSIStrategy_21_38_83_15m_train_summary.csv
+!reports/summary/SMACrossover_14_190_4h_train_summary.csv
+
+# 4. sweeps: all
 !reports/sweeps/*.csv
+
+# 5. trades: Buy & Hold + 2 final models
+!reports/trades/BuyAndHold_*_train_trades.csv
+!reports/trades/RSIStrategy_21_38_83_15m_train_trades.csv
+!reports/trades/SMACrossover_14_190_4h_train_trades.csv
 
 # Editor / OS
 .vscode/
