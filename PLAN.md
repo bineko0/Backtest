@@ -142,7 +142,7 @@ How many models can be chosen after steps 1-3:
 
 Most `1d` models trade too rarely, and so do RSI models with extreme levels such as 10/90. RSI 14/30/70 makes 140 round trips on `1h` but only 6 on `1d`, so rule 1 drops it there. This was checked by counting trades only, without looking at any return.
 
-The window size and the "average − std" score are our own choices, not my mentor's (see the questions in section 7). Write down any change to the matrix, dates or rule **before** running the search. If you change the model after seeing the test result, the test period is no longer a fair test.
+The window size and the "average − std" score are our own choices. My mentor answered on 22 Dec: they usually use k-means clustering, and other methods are fine to try. They also don't trade one model: they take the most stable area and run 5-10 models from it, weighted by correlation. Case 1 had already run on test with the rule above, so it stays as it is: changing the rule after seeing the test result would make the test unfair. Case 2 follows my mentor: k-means to find the stable cluster, 5 models from it weighted by correlation, and a decay check on OOS (section 6). Write down any change to the matrix, dates or rule **before** running the search. If you change the model after seeing the test result, the test period is no longer a fair test.
 
 ## 3. Structure and workflow
 
@@ -160,7 +160,8 @@ src/
   metrics.py         cumulative return, Sharpe, drawdown, one summary row per run
   save.py            file names, read and write everything in reports/
   sweep.py           make the SMA and RSI models, run them on many cores (Step 14), drop rare models
-  score.py           window average, std and score for each model (choose_model deleted in Step 15)
+  score.py           (Step 19) k-means: scale the parameters, choose the stable cluster, pick the set, correlation weights
+                     (Case 1's window score is deleted in Step 19)
   rolling.py         (Steps 17-20) chunks, rounds, every model on every chunk, choose per round, join live chunks
   plotting/
     style.py         dark theme and figure size, shared by every chart
@@ -211,7 +212,8 @@ fast, slow
                                    -> Metrics  -> summary, trades, plot
 Search: repeat all of this for each model on train -> cluster scores -> one chosen model per strategy
 Final:  run the chosen models once on test         -> FINAL RESULT, Case 1
-Rolling: every model on every chunk -> per round: choose on IS, filter on OOS, trade live -> live chunks joined -> FINAL RESULT, Case 2
+Rolling: every model on every chunk -> per round: choose a weighted set of 5-10 models on IS, check for decay on OOS, trade live
+         -> live chunks joined -> FINAL RESULT, Case 2
 ```
 
 **Only the engine shifts.** Strategies return the unshifted signal. If both shift, trades are a bar late; if neither does, you have lookahead.
@@ -519,7 +521,7 @@ Case 1 stays complete on `main` and on `Finish-Choose-Once`, so nothing is lost:
 |---|---|---|
 | `src/` modules | `config`, `data_loader`, `strategies`, `costs`, `engine`, `metrics` | |
 | `sweep.py` | `expand_range`, `run_model`, `make_sma_models`, `make_rsi_models`, `run_parallel`, `drop_rare_models` | `to_matrix` (only the heatmaps use it) |
-| `score.py` | `cluster_scores`, `score_models` | `choose_model`: it compares the 5 timeframes, and Case 2 chooses within one |
+| `score.py` | `cluster_scores`, `score_models` (Step 19 deletes them later: k-means replaces the window) | `choose_model`: it compares the 5 timeframes, and Case 2 chooses within one |
 | `save.py` | `make_name`, `save_to_csv`, `load_result`, `save_summary`, `finish_figure` | `save_sweep`, `load_sweep`, `save_final_csv`, `save_final_figure`, `FINAL_DIR` |
 | `plotting/` | `style`, `candles`, `signals`, `equity` | `heatmaps.py`, `marks.py` |
 | `stages/` | `data`, `backtest`, `plot`: one model on any period, useful to check a live chunk by eye | `sweep.py` (train only; `rolling_sweep` replaces it), `heatmap.py`, `choose.py`, `final.py` |
@@ -551,10 +553,12 @@ round 3:               [ IS ][ OOS ][LIVE]
 result:                [ L3 ][ L4 ][ L5 ]   joined into one equity curve
 ```
 
-1. **IS (in-sample):** score the whole matrix and choose the best model with the same rule as Case 1.
-2. **OOS (out-of-sample):** a filter. The chosen model must also pass on data it was not chosen from.
-3. **Live:** trade the model that passed, with nothing changed. **Only live results count.**
+1. **IS (in-sample):** find the most stable cluster of the matrix with **k-means clustering**. Take **5 models** from it, not one, and weight them by how correlated they are on IS. These models with their weights are the round's **set**.
+2. **OOS (out-of-sample):** a filter. The set must still make money on data it was not chosen from, **and its Sharpe must not decay** too much from IS.
+3. **Live:** trade the set that passed, with nothing changed. **Only live results count.**
 4. Move forward one chunk and repeat. Each round is independent: it doesn't use anything chosen in an earlier round.
+
+This is how my mentor works (22 Dec): after the backtest, don't take the parameters with the best metric. Find the clusters with k-means, take the most stable area and run 5-10 parameter sets from it, weighted by the correlations of the strategies in the cluster. In OOS, a profit is not enough. If IS has Sharpe 3 and OOS falls to Sharpe 1, it still makes money, but the alpha is decaying, so it is dropped.
 
 The final result is the live chunks joined into one equity curve, against Buy & Hold on the same dates.
 
@@ -581,13 +585,19 @@ These are my defaults. The ones marked * wait for my mentor's answer (section 7)
 | Period | 2018-08-01 to 2024-12-31, the same as Case 1 train + test | Same warm-up as Case 1. Signals are still computed on the full history from 2018-01-01 |
 | Where chunks start | Count back from the last candle of 2024. The leftover candles at the start are not used | The last live chunk ends on the last date |
 | Timeframes * | `15m`, `30m`, `1h`. Leave out `4h` and `1d` | Fewer than 30,000 candles, so not even one round |
-| Matrices and window | The same as Case 1 (`sweep` block) | Only the period changes, so the two cases can be compared |
+| Matrices | The same as Case 1 (`sweep` block). Case 1's window is not used: k-means finds the cluster | Only the period changes, so the two cases can be compared |
 | `min_round_trips` per chunk * | `15m`: 3, `30m`: 3, `1h`: 4 | Case 1's 15 scaled to a chunk (15 × chunk days / 1,614 train days = 1, 2, 4), with a floor of 3 so a Sharpe never rests on one or two trades |
-| No full window in an IS chunk | No model: stay in cash for that live chunk | Rule 3 of Case 1, unchanged |
-| OOS filter * | Pass if OOS net Sharpe > 0. No trades in OOS (Sharpe NaN) fails | Simple, and written down before the run |
-| Model fails the filter * | Stay in cash for that live chunk | Going down the IS ranking until one passes would turn OOS into a second choice |
+| Models k-means sees * | The top 10% of the IS chunk by net Sharpe, after dropping rare models | A cluster of good models is what we look for. Bad models only add clusters we would never choose |
+| Where k-means puts them * | Each parameter scaled to 0-1 by its range in the `sweep` block (`fast`: (fast − 2) / 98), then k-means with **k = 8** on the scaled parameters. Net Sharpe is not a feature. `random_state=0` | Clusters are areas of the matrix. Without scaling, `slow` (range 197) spreads twice as far as `fast` (range 98), so k-means would cut the matrix mostly along `slow`. The same scale in every round. k-means starts from random centres, so a fixed seed gives the same clusters every run |
+| The stable cluster * | Skip clusters with fewer than 25 models. Score each cluster: average − std of its models' net Sharpe. The highest score wins | A stable cluster is big, good and even. The same "average − std" idea as Case 1, now per cluster |
+| No cluster big enough | No set: stay in cash for that live chunk | Like rule 3 of Case 1: no stable area, no trade |
+| Models in the set * | 5 models spread over the cluster: k-means again inside the chosen cluster with k = 5, and the model nearest each centre | My mentor takes 5-10. 5 is the low end. Spread over the area, so they are not 5 copies of one model and the correlation weights have something to do. Not the 5 best Sharpes: that would be choosing by best metric again |
+| Weights * | Correlation of the 5 models' IS daily net returns. `weight ∝ 1 / average correlation with the other 4` (floor 0.1), then scaled to sum to 1 | A model that moves less like the others adds more diversification, so it gets more weight. The floor stops one weight from exploding |
+| How a set trades | Each model trades its own share of the money (its weight) from the start of the chunk, with no rebalancing. Set equity = Σ weight × model equity | Like 5 separate accounts: no hidden rebalancing costs |
+| OOS filter * | Pass if the set's OOS net Sharpe is > 0 **and** at least 0.5 × its IS net Sharpe. IS net Sharpe ≤ 0, or no trades in OOS (Sharpe NaN), fails | My mentor's decay check. 0.5 is my threshold: IS 3 → OOS 1 fails, IS 2 → OOS 1.2 passes |
+| Set fails the filter * | Stay in cash for that live chunk | Swapping models in after seeing OOS would turn OOS into a second choice |
 | Each chunk run | Engine on the chunk alone, starting flat | IS, OOS and live are measured the same way, and rounds stay independent |
-| End of a live chunk | If the position is 1 on the last bar, charge one exit cost there | The next chunk starts flat, so the position is sold. Without this, about 20 exits on `15m` would be free |
+| End of a chunk, for a set | If a model's position is 1 on the last bar, charge it one exit cost there. Done the same way on IS, OOS and live | The next chunk starts flat, so the position is sold. Without this, about 20 exits on `15m` would be free. The same on IS and OOS so the decay check compares like with like |
 | Reporting | All 6 walk-forwards, and also each one cut to 2023-2024 | Choosing the best walk-forward afterwards is a choice made on live data. Case 1 can only be compared on the same dates |
 
 By now the 2023-2024 result of Case 1 is known, so commit these rules before the first Case 2 run and don't adjust them afterwards.
@@ -602,12 +612,18 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
     chunk_size: 10000           # candles per chunk
     data_frequency: [15m, 30m, 1h]
     min_round_trips: {15m: 3, 30m: 3, 1h: 4}
-    oos_min_sharpe: 0           # pass if OOS net Sharpe > this, else cash
+    top_share: 0.10             # k-means sees the top 10% of models by IS net Sharpe
+    n_clusters: 8               # k of the k-means
+    min_cluster_size: 25        # smaller clusters can't be chosen
+    n_models: 5                 # models in each round's set, spread over the chosen cluster
+    min_avg_corr: 0.1           # floor on the average correlation in the weights
+    oos_min_sharpe: 0           # pass if the set's OOS net Sharpe > this
+    oos_min_ratio: 0.5          #   and >= this x its IS net Sharpe (decay check), else cash
     compare: ["2023-01-01", "2024-12-31"]   # also report the live result on these dates only
   ```
 
-  The matrices (`fast`, `slow`, `period`, ...) and the windows are read from the `sweep` block, so they are not repeated here.
-- [ ] Test: the `rolling` block loads, and every timeframe in `data_frequency` has a `min_round_trips`
+  The matrices (`fast`, `slow`, `period`, ...) are read from the `sweep` block, so they are not repeated here. Their first and last values also scale the parameters for k-means.
+- [ ] Test: the `rolling` block loads, every timeframe in `data_frequency` has a `min_round_trips`, `n_models` is between 5 and 10, and `min_cluster_size` is at least `n_models`
 - [ ] **Commit** before any Case 2 run. The commit time proves the rules came first
 
 ### Step 17: Chunks and rounds (`rolling.py`)
@@ -634,7 +650,7 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
 
 ### Step 18: Every model on every chunk (`rolling.py`, `stages/rolling_sweep.py`)
 
-One search per timeframe, not one per round. Each model's signal is computed once on the full history, then the engine runs on each chunk on its own. The rounds then only read this table.
+One search per timeframe, not one per round. Each model's signal is computed once on the full history, then the engine runs on each chunk on its own. The rounds then choose from this table, and rerun only the 5 models of each set (Step 19 needs their bar-by-bar returns for the correlations).
 
 - [ ] `run_model_chunks(strategy, prices, chunks, cost_rate)`, one row per chunk. It is `run_model` from Case 1 with a loop over chunks:
 
@@ -664,30 +680,100 @@ One search per timeframe, not one per round. Each model's signal is computed onc
 - [ ] Time 200 models on `15m` before the full run. On one core it would take about 1.5 times the Case 1 search for the same three timeframes (2,345 days against 1,614): around 1 hour for SMA and 2 hours for RSI, plus the extra engine calls (22 per model on `15m`). Divide by the speed-up measured in Step 14
 - [ ] Full run. Table sizes: SMA `15m` 14,751 × 22 = 324,522 rows, RSI `15m` 27,869 × 22 = 613,118 rows
 
-### Step 19: Choose on IS, filter on OOS (`rolling.py`, `stages/rolling_choose.py`)
-- [ ] `choose_round(table, params, window, min_round_trips, oos_min_sharpe, round_)`, built from Case 1 functions:
+### Step 19: Choose a set on IS, check for decay on OOS (`score.py`, `rolling.py`, `stages/rolling_choose.py`)
+
+The rules are in the table above (k-means, the stable cluster, models in the set, weights, how a set trades, OOS filter). Each piece is a small function, so each can be tested on a hand example. The k-means functions and `set_weights` go in `score.py`; the rest in `rolling.py`.
+
+- [ ] Add `scikit-learn>=1.5` to `requirements.txt` and install it. It has `KMeans`
+- [ ] `score.py`: `cluster_scores` and `score_models` (Case 1's window) are no longer used by Case 2. Search for their names, then delete them, their tests in `test_score.py` and `window` in the `sweep` block. Case 1 keeps them on `main`
+- [ ] `scale_params(rows, ranges)`: `ranges` is the strategy's block in `sweep`, for example `{"fast": [2, 100, 1], "slow": [3, 200, 1]}`:
 
   ```python
-  is_rows = table[table["chunk"] == round_["is"]]
-  scored = score_models(drop_rare_models(is_rows, min_round_trips), params, window)
-  # every score NaN -> no full window -> no model, cash (check this before idxmax)
-  best = scored.loc[scored["score"].idxmax()]
-  # oos_sharpe = the same model's sharpe_net in the rows of chunk round_["oos"]
-  passed = oos_sharpe > oos_min_sharpe                 # NaN > 0 is False, so no trades fails
+  def scale_params(rows, ranges):
+      """Each parameter to 0-1 by its range in the sweep block, so they all count the same"""
+      return np.column_stack([(rows[p] - first) / (last - first) for p, (first, last, _) in ranges.items()])
   ```
 
-  It returns one row: the round, the chosen parameters, IS net Sharpe, average, std and score, OOS net Sharpe, and `passed`.
-- [ ] Test with a hand example: a tiny table with two chunks, where the IS winner is known and its OOS Sharpe is negative, so `passed` is False
-- [ ] Test (no lookahead): changing the rows of the live chunk changes nothing; changing the OOS rows can change `passed` but never which model is chosen
-- [ ] Stage `rolling_choose`: for each walk-forward, save `reports/rolling/choices_<sma|rsi>_<tf>.csv` with the dates of the IS, OOS and live chunk on each row
-- [ ] Chart (`plotting/rolling.py`): the chosen parameters against round, for example `fast` and `slow` for SMA. This shows whether the cluster moves, which is my mentor's claim
+- [ ] `choose_cluster(is_rows, ranges, min_round_trips, top_share, n_clusters, min_cluster_size)`: the most stable cluster of the IS chunk, or `None` for cash:
+
+  ```python
+  from sklearn.cluster import KMeans
+
+  rows = drop_rare_models(is_rows, min_round_trips).dropna(subset=["sharpe_net"])
+  good = rows[rows["sharpe_net"] >= rows["sharpe_net"].quantile(1 - top_share)]   # top 10%
+  if len(good) < n_clusters:
+      return None                                                  # too few models to cluster: cash
+  labels = KMeans(n_clusters=n_clusters, n_init=10, random_state=0).fit_predict(scale_params(good, ranges))
+  stats = good.groupby(labels)["sharpe_net"].agg(["size", "mean", "std"])   # one row per cluster
+  stats = stats[stats["size"] >= min_cluster_size]
+  if stats.empty:
+      return None                                                  # no cluster big enough: cash
+  score = stats["mean"] - stats["std"]
+  return good[labels == score.idxmax()]
+  ```
+
+  `n_init=10` runs k-means 10 times from different starts and keeps the best split, so one unlucky start doesn't decide the cluster.
+- [ ] `pick_set(cluster, ranges, n_models)`: 5 models spread over the chosen cluster:
+
+  ```python
+  from sklearn.metrics import pairwise_distances_argmin
+
+  points = scale_params(cluster, ranges)
+  centres = KMeans(n_clusters=n_models, n_init=10, random_state=0).fit(points).cluster_centers_
+  nearest = pairwise_distances_argmin(centres, points)            # for each centre, the row of the nearest model
+  return cluster.iloc[np.unique(nearest)]                         # two centres can share one model (rare): keep it once
+  ```
+
+- [ ] `close_out(result, cost_rate)`: if the last position is 1, subtract `cost_rate` from the last bar's `net` and recompute `equity_net`
+- [ ] `run_models(strategies, prices, start, end, cost_rate)`: each model's signal on the full history, `run_backtest` on the chunk alone, then `close_out`. One result per model
+- [ ] `set_weights(corr, min_avg_corr)`: `corr` is the correlation matrix of the models' IS daily net returns (`daily_returns` from `metrics.py`, joined with `pd.concat(axis=1)`, then `.corr()`):
+
+  ```python
+  n = len(corr)
+  avg = (corr.sum() - 1) / (n - 1)                 # each row's sum includes 1 for the model itself
+  raw = 1 / avg.clip(lower=min_avg_corr)
+  return raw / raw.sum()
+  ```
+
+- [ ] `combine(results, weights)`: one result for the set. Each model trades its weight of the money from the start of the chunk, with no rebalancing:
+
+  ```python
+  set_ = pd.DataFrame({col: sum(w * r[col] for w, r in zip(weights, results))
+                       for col in ["equity_gross", "equity_net", "position"]})
+  for kind in ["gross", "net"]:
+      equity = set_[f"equity_{kind}"]
+      set_[kind] = equity / equity.shift(1, fill_value=1) - 1      # the set's bar returns
+  ```
+
+  `summarize()` counts round trips from a 0/1 position, so for a set add up the models' round trips instead. `position` is now the share of money invested, so its mean is still `time_invested`.
+- [ ] `passes_oos(is_sharpe, oos_sharpe, min_sharpe, min_ratio)`, my mentor's decay check:
+
+  ```python
+  return is_sharpe > 0 and oos_sharpe > min_sharpe and oos_sharpe >= min_ratio * is_sharpe
+  ```
+
+  Any comparison with NaN is False, so no trades fails.
+- [ ] `choose_round(...)`: `choose_cluster` and `pick_set` on the IS rows of the Step 18 table; `run_models` on IS, then `set_weights` from those results; `combine` on IS and on OOS with the **same** weights; `passes_oos`. It returns one row per round (the IS, OOS and live dates, the cluster's size, average, std and score, the set's IS and OOS net Sharpe, OOS / IS, `passed`) and one row per model of the set (parameters, IS net Sharpe, weight)
+- [ ] Tests with hand examples:
+  - `scale_params`: the first value of a range gives 0, the last 1, the middle 0.5
+  - `choose_cluster`: made-up rows with two blobs far apart on the grid, 30 models each. Blob A has net Sharpe 1.0 ± 0.05; blob B alternates 0.5 and 2.5, so it holds the best single model. With `top_share` 1, `n_clusters` 2 and `min_cluster_size` 25, blob A is chosen (score about 0.95 against about 0.5). With `min_cluster_size` 31, the result is `None`
+  - `pick_set`: on blob A, 5 different models, all from the blob, and spread out: together they cover at least half of the blob's range in each parameter
+  - `set_weights`: correlations A-B 0.9, A-C 0.5, B-C 0.5 give averages 0.7, 0.7, 0.5 and weights 0.294, 0.294, 0.412
+  - `combine`: two models at 0.5 each, one flat, one +10%: the set ends at +5%
+  - `close_out`: a chunk that ends long pays one exit cost on the last bar; one that ends flat pays nothing
+  - `passes_oos`: IS 3 → OOS 1 fails, IS 2 → OOS 1.2 passes, IS -1 → OOS 0.5 fails, OOS NaN fails
+- [ ] Test (no lookahead): changing prices in the live chunk changes nothing; changing the OOS chunk can change `passed`, but never the set or its weights
+- [ ] Stage `rolling_choose`: for each walk-forward, save `reports/rolling/choices_<sma|rsi>_<tf>.csv` (one row per round) and `sets_<sma|rsi>_<tf>.csv` (one row per model per round)
+- [ ] Charts (`plotting/rolling.py`):
+  - The set's parameters against round, for example `fast` and `slow` for SMA, with the chosen cluster's centre larger than the 5 models. This shows whether the cluster moves, which is my mentor's claim
+  - For the first and last round of each walk-forward: the top 10% of models as dots coloured by k-means cluster, the chosen cluster outlined and the 5 models marked. SMA: `fast` against `slow`; RSI: `buy_below` against `sell_above`, one panel per few `period` values. This shows whether the clusters are real areas
+  - IS and OOS net Sharpe of the set against round, with the rounds that failed marked. This shows the decay
 - [ ] **Commit** the choices before the live run, for the same reason as Step 11
 
 ### Step 20: Trade the live chunks and join them (`rolling.py`, `stages/rolling_live.py`)
-- [ ] For each round: if `passed`, run the chosen model's signal (computed on the full history) on the live chunk alone. If not, stay in cash: position 0 and return 0 on every bar
-- [ ] `close_out(result, cost_rate)`: if the last position is 1, subtract `cost_rate` from the last bar's `net`
+- [ ] For each round: if `passed`, `combine(run_models(...), weights)` on the live chunk alone, with the set and weights from Step 19. If not, stay in cash: position 0 and return 0 on every bar
 - [ ] `join_live(results)`: `pd.concat` the live chunks in order, then recompute `equity_gross` and `equity_net` as `(1 + returns).cumprod()` over the whole joined series
-- [ ] Test with two hand chunks: the joined equity is the product of the two, a cash chunk keeps equity flat, and the close-out cost is charged once at the end of a chunk that ends long
+- [ ] Test with two hand chunks: the joined equity is the product of the two, and a cash chunk keeps equity flat
 - [ ] Buy & Hold: one run over the whole live span (first live bar to the last bar of 2024), same costs
 - [ ] Summary with `summarize()` for each walk-forward and its Buy & Hold, on the whole live span and on 2023-2024 alone (cut the returns, then recompute equity from 1). Save `reports/rolling/live_summary.csv`
 - [ ] Chart: live equity against Buy & Hold with drawdown below, a vertical line at each chunk boundary, and cash chunks shaded
@@ -712,8 +798,10 @@ Case 1 on 2023-2024, for comparison: SMA chosen 1.70, RSI chosen 1.81, Buy & Hol
 - [ ] The analysis answers these questions:
   - Does rolling beat Buy & Hold on the same dates? Does it beat Case 1 on 2023-2024?
   - Does the chosen cluster move from round to round, or jump around at random? (Step 19 chart)
-  - For each round, how does the chosen model's Sharpe fall from IS to OOS to live? That drop is the overfitting bias measured directly
-  - How often does the OOS filter send the strategy to cash? Would the rejected models have lost in their live chunk? (Analysis only: the rule is not changed afterwards)
+  - Are the k-means clusters real areas of the matrix, or does k = 8 cut one area in two or join two areas into one? (Step 19 scatter. Analysis only: k is not changed afterwards)
+  - For each round, how does the set's Sharpe fall from IS to OOS to live? That drop is the overfitting bias measured directly
+  - How often does the OOS filter send the strategy to cash, and how often is the reason decay (OOS > 0 but below 0.5 × IS)? Would the rejected sets have lost in their live chunk? (Analysis only: the rule is not changed afterwards)
+  - Did the set of 5 do better live than its best model alone would have? Are the weights far from equal, or are the 5 models so alike that the weights hardly matter? (Analysis only)
   - Many short chunks (`15m`) or few long ones (`1h`): which works better, and is it the chunk length or the timeframe?
   - How much do the switches between models cost, compared with Case 1?
 
@@ -736,16 +824,25 @@ From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce
 | In-sample / out-of-sample (IS/OOS) | Choose on one part of the data, judge on another. Case 1 does the simplest version (train and test). Walk-forward repeats the split many times | Case 2, learned by building it |
 | Monte Carlo simulation | Shuffle or resample the returns or trades thousands of times to see what luck alone can produce | After Case 2: check whether a final result is better than luck, in both cases |
 | Market regimes | Periods when the market behaves differently: rising, falling, sideways | After Case 2: split the results by regime. 20/50, 34/89 and 50/200 can be poor in one regime but stable overall |
+| k-means clustering | Splits points into k groups: put k centres, give each point to its nearest centre, move each centre to the average of its points, repeat until nothing changes | Case 2, Step 19: finds the stable cluster in each IS chunk, then spreads the 5 models over it |
+| Correlation weighting | Give more weight to models that move less like the others, so the set is more diversified | Case 2, Step 19 |
+| Alpha decay | An edge that gets weaker over time, for example as more traders use it. It shows as a lower Sharpe out of sample than in sample | Case 2, the OOS filter |
 
 ### Questions for my mentor
 
-1. Is "average − standard deviation of net Sharpe in a window" a good way to find a stable cluster, or do you use another way?
-2. ~~In Case 2, how much past data should each choice use?~~ Answered: 10,000 candles per chunk, IS → OOS filter → live, each round independent. Still open, with my default in brackets:
+1. ~~Is "average − standard deviation of net Sharpe in a window" a good way to find a stable cluster?~~ Answered 22 Dec: my mentor usually uses k-means, and other methods are fine to try. They choose by stable cluster, then take 5-10 models from it, weighted by the correlations of the strategies in the cluster. Still open, with my default in brackets:
+   - k-means on which models and which features? (the top 10% by IS net Sharpe, on their parameters scaled to 0-1; net Sharpe is not a feature)
+   - How do you choose k? (fixed at 8)
+   - Which cluster is "stable"? (the highest average − std of net Sharpe, among clusters of at least 25 models)
+   - Which 5-10 models of the cluster? (5 spread over it: k-means with k = 5 inside the cluster, the model nearest each centre)
+   - Weights from correlation: how exactly? (`1 / average correlation with the others`, scaled to sum to 1)
+2. ~~In Case 2, how much past data should each choice use?~~ Answered: 10,000 candles per chunk, IS → OOS filter → live, each round independent. ~~Is OOS only pass/fail?~~ Answered 22 Dec: check whether the metrics decay. IS Sharpe 3 → OOS Sharpe 1 still makes money, but the alpha is decaying, so drop it. Still open, with my default in brackets:
    - Drop `4h` and `1d`, which have less than 3 chunks? (yes)
-   - If the model fails the OOS filter, stay in cash or take the next best? (cash)
-   - Is "OOS net Sharpe > 0" a good enough filter? (yes)
+   - If the set fails the OOS filter, stay in cash or take the next set? (cash)
+   - How much decay is too much? (OOS net Sharpe below 0.5 × IS fails)
+   - Apply the decay check to the whole set, or to each model and drop only the ones that decay? (the whole set)
    - `min_round_trips` in a chunk: Case 1's 15 scaled down (1, 2, 4), or a floor? (floor of 3)
-   - Charge an exit cost when a live chunk ends long? (yes)
+   - Charge an exit cost when a chunk ends long? (yes)
 3. Is Case 2 expected by 26 Dec, or can it come after Phase 1?
 
 ## 8. Questions your mentor may ask
@@ -770,6 +867,11 @@ From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce
 18. Why must each round be independent of the rounds before it?
 19. Why can't you report only the best of the 6 walk-forwards?
 20. If the chosen parameters jump around from round to round, what does that tell you about the strategy?
+21. Why trade 5 models from the cluster instead of only the best one?
+22. Why give more weight to a model that is less correlated with the others?
+23. OOS made money, so why drop the set? (Alpha decay: IS Sharpe 3 → OOS 1)
+24. How does k-means find clusters, and why scale the parameters before it?
+25. k-means starts from random centres. How do you make sure the same run gives the same set?
 
 ## 9. Daily log template
 
