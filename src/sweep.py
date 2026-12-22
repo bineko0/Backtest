@@ -21,10 +21,6 @@ def drop_rare_models(table, min_round_trips):
     return table.assign(sharpe_net=table["sharpe_net"].where(enough))       # keep if round_trips >= 15, else NaN
 
 
-def to_matrix(table, row, column):
-    return table.pivot(index=row, columns=column, values="sharpe_net")      # turn into matrix
-
-
 def make_sma_models(fasts, slows):                                          
     return [SMACrossover(fast, slow) for fast, slow in product(fasts, slows) if fast < slow]
 

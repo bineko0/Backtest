@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from config import load_config
-from score import choose_model, cluster_scores, score_models
+from score import cluster_scores, score_models
 from sweep import drop_rare_models, expand_range
 
 
@@ -47,13 +47,6 @@ def test_score_models_works_with_three_parameters():
     kept = score_models(pd.DataFrame(rows), ["period", "buy_below", "sell_above"], [1, 1, 1]).dropna()      # radius 1 - 1 - 1
     assert kept[["period", "buy_below", "sell_above"]].values.tolist() == [[5, 30, 70]]                     # only 1 cell suitable
     assert kept["score"].tolist() == pytest.approx([0.4184], abs=1e-4)      # 0.5 - 0.0816
-
-
-def test_choose_model_compares_timeframes():
-    good = score_models(make_hand_table(), ["fast", "slow"], [1, 1])
-    worse = good.assign(score=good["score"] - 0.5)
-    chosen = choose_model({"1h": worse, "4h": good})
-    assert [chosen["fast"], chosen["slow"], chosen["data_frequency"]] == [3, 11, "4h"]
 
 
 def test_full_sma_matrix_has_11036_full_windows():

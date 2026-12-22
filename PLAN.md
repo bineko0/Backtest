@@ -526,16 +526,16 @@ Case 1 stays complete on `main` and on `Finish-Choose-Once`, so nothing is lost:
 | `main.py` | `data`, `backtest`, `plot`, `all` | `sweep`, `heatmap`, `choose`, `final` |
 | `setting.yaml` | `data`, `periods`, `run_period`, `plot`, `strategy`, `sma`, `rsi`, `costs`, `engine`; in `sweep` the grids, `window` and `n_jobs` | `final`; `sweep.min_round_trips` and `sweep.*.data_frequency` (Case 2 sets its own in `rolling`) |
 | `tests/` | the tests of everything kept | `test_heatmaps.py`, `test_marks.py`, `test_final_block_matches_chosen_models`, `test_choose_model_compares_timeframes`, `test_save_sweep_writes_one_row_per_model`, `test_to_matrix_matches_hand_example` |
-| `reports/` | `report.tex` (rewritten for Case 2 in Step 22) | `final/`, `sweeps/`, `figures/heatmap_*`, and the Case 1 runs in `results/`, `trades/`, `summary/` and `figures/` |
+| `reports/` | `report.tex` (rewritten for Case 2 in Step 22); the default runs, which `python main.py all` writes again | `final/`, `sweeps/`, `figures/heatmap_*` |
 
-- [ ] Step 14 is done first: its check needs the Case 1 `sweep` stage and `reports/sweeps/`
-- [ ] Before deleting a function, search for its name to see what still uses it
-- [ ] Delete what the table lists
-- [ ] Keep sections 1-5 of this plan: they record the Case 1 rules that Case 2 reuses
-- [ ] README: remove the deleted stages, and say that Case 1 lives on `main`
-- [ ] `pytest` passes, and `python main.py all` still runs
-- [ ] A search for `final`, `choose_model`, `heatmap`, `marks` and `load_sweep` in `src/`, `tests/`, `main.py` and `setting.yaml` finds nothing left over
-- [ ] **Commit** the deletion as one commit ("Remove Case 1-only code"), so it is easy to read back
+- [x] Step 14 is done first: its check needs the Case 1 `sweep` stage and `reports/sweeps/`
+- [x] Before deleting a function, search for its name to see what still uses it
+- [x] Delete what the table lists
+- [x] Keep sections 1-5 of this plan: they record the Case 1 rules that Case 2 reuses
+- [x] README: remove the deleted stages, and say that Case 1 lives on `main`
+- [x] `pytest` passes, and `python main.py all` still runs
+- [x] A search for `final`, `choose_model`, `heatmap`, `marks` and `load_sweep` in `src/`, `tests/`, `main.py` and `setting.yaml` finds nothing left over
+- [x] **Commit** the deletion as one commit ("Remove Case 1-only code"), so it is easy to read back
 
 ### The idea
 

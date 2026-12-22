@@ -35,20 +35,13 @@ engine:
   shift: 1                    # 0 only for the lookahead demo
 
 sweep:                        # each range: [first, last, step], last included
-  min_round_trips: 15
   n_jobs: 18                  # processes: 20 logical cores - 2, so PC not overload
   sma:
-    data_frequency: [15m, 30m, 1h, 4h, 1d]
     fast: [2, 100, 1]
     slow: [3, 200, 1]
     window: [5, 10]           # steps each way: fast, slow
   rsi:
-    data_frequency: [15m, 30m, 1h, 4h, 1d]
     period: [2, 30, 1]
     buy_below: [10, 40, 1]
     sell_above: [60, 90, 1]
     window: [2, 2, 2]         # steps each way: period, buy_below, sell_above
-
-final:                        # Case 1: every row of the final result table, run once on test
-  - {label: "SMA, chosen",  strategy: sma, data_frequency: 4h,  fast: 14, slow: 190}
-  - {label: "RSI, chosen",  strategy: rsi, data_frequency: 15m, period: 21, buy_below: 38, sell_above: 83}

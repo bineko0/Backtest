@@ -7,9 +7,8 @@ import pytest
 from engine import run_backtest
 from metrics import summarize
 from strategies import RSIStrategy, SMACrossover
-from sweep import drop_rare_models, expand_range, make_rsi_models, make_sma_models, run_model, run_parallel, to_matrix
+from sweep import drop_rare_models, expand_range, make_rsi_models, make_sma_models, run_model, run_parallel
 from config import load_config
-from save import save_sweep
 
 def make_prices(closes):
     dates = pd.date_range("2020-01-01", periods = len(closes), freq="D", tz = "UTC")
@@ -85,23 +84,6 @@ def test_setting_yaml_gives_the_planned_number_of_models():
                                expand_range(*rsi["sell_above"]))) == 27869
 
 
-def test_setting_yaml_gives_the_planned_number_of_models():
-    sweep = load_config()["sweep"]
-    fasts, slows = expand_range(*sweep["sma"]["fast"]), expand_range(*sweep["sma"]["slow"])
-    assert sum(fast < slow for fast in fasts for slow in slows) == 14751        # True counts as 1
-
-    rsi = sweep["rsi"]
-    sizes = [len(expand_range(*rsi[key])) for key in ["period", "buy_below", "sell_above"]]
-    assert sizes == [29, 31, 31]                                                # 29 x 31 x 31 = 27,869
-
-
-def test_save_sweep_writes_one_row_per_model(tmp_path):
-    table = pd.DataFrame({"fast": [1, 1], "slow": [2, 3], "sharpe_net": [0.5, 0.25]})
-    path = save_sweep(table, "sma_1d", folder=tmp_path)                         # tmp_path: temporary folder from pytest
-    assert path == tmp_path/"sweeps"/"sma_1d.csv"
-    pd.testing.assert_frame_equal(pd.read_csv(path), table)                     # reads back the same table
-
-
 def make_table():
     return pd.DataFrame({
         "fast": [2,2,2,3,3,4],
@@ -115,12 +97,3 @@ def test_drop_rare_models_blanks_sharpe_but_keeps_the_row():
     table = drop_rare_models(make_table(), 15)              #drop all models whose round_trips < 15
     assert len(table) == 6
     np.testing.assert_array_equal(table["sharpe_net"], [-6.0, -0.6, 0.3, 0.6, 1.2, np.nan])
-
-
-def test_to_matrix_matches_hand_example():
-    matrix = to_matrix(drop_rare_models(make_table(), 15), "fast", "slow")
-    assert matrix.index.tolist() == [2, 3, 4]                       # rows = fast
-    assert matrix.columns.tolist() == [3, 4, 5]                     # columns = slow
-    np.testing.assert_array_equal(matrix, [[-6.0,   -0.6,   0.3],
-                                           [np.nan,  0.6,   1.2],
-                                           [np.nan, np.nan, np.nan]])
