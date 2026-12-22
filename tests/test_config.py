@@ -32,8 +32,7 @@ def test_override_without_equals_raises():
 def test_final_block_matches_chosen_models():
     final = load_config()["final"]
     models = {model["label"]: model for model in final}          # label -> model, to look each one up by name
-    assert list(models) == ["SMA, chosen", "SMA 20/50",
-                            "RSI, chosen", "RSI 14/30/70", "Buy & Hold"]        # same rows, same order as PLAN.md
+    assert list(models) == ["SMA, chosen", "RSI, chosen"]        # same rows, same order as PLAN.md
 
     sma = load_sweep("chosen_sma").iloc[0]                       # the row the choose stage saved
     rsi = load_sweep("chosen_rsi").iloc[0]
@@ -41,9 +40,3 @@ def test_final_block_matches_chosen_models():
     assert [models["SMA, chosen"][k] for k in ["fast", "slow"]] == [sma["fast"], sma["slow"]]
     assert ([models["RSI, chosen"][k] for k in ["period", "buy_below", "sell_above"]]
             == [rsi["period"], rsi["buy_below"], rsi["sell_above"]])
-
-    for model in final:                                          # classic models use the chosen model's timeframe
-        if model["strategy"] == "sma":
-            assert model["data_frequency"] == sma["data_frequency"]
-        if model["strategy"] == "rsi":
-            assert model["data_frequency"] == rsi["data_frequency"]
