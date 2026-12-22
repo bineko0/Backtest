@@ -6,13 +6,15 @@ Tests two simple strategies on BTCUSDT and compares them with Buy & Hold, gross 
 - **RSI** (mean reversion): buy when RSI < buy_below, hold until RSI > sell_above.
 - **Buy & Hold**: always hold. This is the benchmark.
 
+This branch (`local`) is for **Case 2**, rolling optimization. **Case 1** (parameters chosen once on train, one run on test) is complete on `main` and on the branch `Finish-Choose-Once`, with its search, heatmaps, chosen models and final result.
+
 ## 1. Setup
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pytest                          # 39 tests, no internet needed
+pytest                          # 51 tests, no internet needed
 ```
 
 ## 2. How to run
@@ -71,6 +73,8 @@ src/
   costs.py           CostModel: fee + half-spread + slippage
   engine.py          signal -> position -> returns -> trades
   metrics.py         cumulative return, Sharpe, max drawdown
+  sweep.py           make the SMA and RSI models, run them on many cores, drop rare models
+  score.py           window average, std and score for each model
   save.py            names each run, reads and writes files in reports/
   plotting/          style.py, candles.py, signals.py, equity.py
   stages/            data.py, backtest.py, plot.py (each has run(cfg))

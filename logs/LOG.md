@@ -81,7 +81,7 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
 
 **Done**
 
-1. **Sweep stage** ([sweep.py](../src/stages/sweep.py)): `python main.py sweep` runs every parameter combination on the train period and saves one results table per strategy and timeframe. The code is done, but the full sweep has not been run yet.
+1. **Sweep stage** (`stages/sweep.py`): `python main.py sweep` runs every parameter combination on the train period and saves one results table per strategy and timeframe. The code is done, but the full sweep has not been run yet.
    - **Goal:** choose the best parameters for each strategy on the train period, then run them once on the test period.
    - **Train period:** 2018-08-01 to 2022-12-31. The months before it (from 2018-01-01) only warm up the indicators.
    - **Test period:** 2023-01-01 to 2024-12-31. The sweep does not use it.
@@ -92,7 +92,7 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
      | SMA | `fast` 2-100, `slow` 3-200, with `fast` < `slow` | 14,751 | 73,755 |
      | RSI | `period` 2-30, `buy_below` 10-40, `sell_above` 60-90 | 27,869 | 139,345 |
 
-2. **Heatmap stage** ([heatmap.py](../src/stages/heatmap.py)): `python main.py heatmap` turns each sweep table into one figure, so 10 tables give 10 figures. The colour shows net Sharpe on the train period.
+2. **Heatmap stage** (`stages/heatmap.py`): `python main.py heatmap` turns each sweep table into one figure, so 10 tables give 10 figures. The colour shows net Sharpe on the train period.
    - **SMA:** `fast` against `slow`.
    - **RSI:** `buy_below` against `sell_above`, with one small panel for each `period`.
    - **Colours:** blue is positive, white is 0, red is negative. All 5 timeframes of a strategy share one colour scale, so their figures can be compared.
@@ -100,30 +100,33 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
    - **Trial run:** worked on smaller tables (SMA on 4h and 1d, RSI on 4h). The final figures need the full sweep.
 
 ## 2026-12-22 (Day 6)
+**Exploring** Find the stable cluster
+- Spatial smoothing
+- K-means clustering
+- Explicit neighborhood penalty
 
-**Done**
+**Overall**
+The finished code for Case 1 (Choose Once) is kept only on the `Finish-Choose-Once` branch.
+Case 2 (Rolling Update) is still ongoing. 
 
+**Done** Case 1 (Choose Once)
+Pick the best model on the train period, then run it once on the test period.
 1. **Full sweep:** ran all 213,100 models and drew the 10 final heatmaps.
-2. **Score** ([score.py](../src/score.py)): gives each model a score from its window - the block of neighbouring models around it. This favours a stable area of good models over one lucky result.
+2. **Score** ([score.py](../src/score.py)): scores each model by its window, the block of neighbouring models around it.
    - **Rule:** score = average net Sharpe of the window − its standard deviation.
-   - **No score:** a model gets none if its window is not full.
-   - **Window:** SMA ±5 `fast` and ±10 `slow` (11 × 21 = 231 models). RSI ±2 on each parameter (5 × 5 × 5 = 125 models). Both are set in [setting.yaml](../setting.yaml).
+   - **No score:** if the window is not full.
+   - **Window:** SMA ±5 `fast` and ±10 `slow` (11 × 21 = 231 models). RSI ±2 on each parameter (5 × 5 × 5 = 125 models).
    - **Choose:** for each strategy, the model with the highest score across all 5 timeframes wins.
-3. **Marks** ([marks.py](../src/plotting/marks.py)): on the winning timeframe's heatmap, a gold star marks the chosen model and a gold box outlines its window.
-4. **Choose stage** ([choose.py](../src/stages/choose.py)): `python main.py choose` scores the sweep tables, saves each chosen model to `reports/sweeps/chosen_sma.csv` and `chosen_rsi.csv`, and saves the marked heatmaps.
-5. **Chosen models** (train period, net of costs):
+3. **Marks** (`plotting/marks.py`): on the winning timeframe's heatmap, a gold star marks the chosen model and a gold box outlines its window.
+4. **Choose stage** (`stages/choose.py`): `python main.py choose` scores the sweep tables, saves the chosen models to `reports/sweeps/chosen_sma.csv` and `chosen_rsi.csv`, and saves the marked heatmaps.
+5. **Chosen models** (train period, net of costs). Committed (`10c31c0`) before any test run.
 
    | Strategy | Timeframe | Parameters | Net Sharpe | Window average | Window std | Score | Net return | Max drawdown | Round trips |
    |---|---|---|---|---|---|---|---|---|---|
    | SMA | 4h | `fast` 14, `slow` 190 | 1.21 | 1.115 | 0.090 | 1.026 | +683% | −44% | 48 |
    | RSI | 15m | `period` 21, `buy_below` 38, `sell_above` 83 | 0.53 | 0.479 | 0.064 | 0.415 | +69% | −80% | 46 |
 
-   The choices were committed (`10c31c0`) before any test run.
-
-6. **Final stage** ([final.py](../src/stages/final.py)): `python main.py final` runs every model listed in the `final` block of [setting.yaml](../setting.yaml).
-   - **Models:** the two chosen models and one classic baseline for each strategy (SMA 20/50, RSI 14/30/70) on the same timeframe as the chosen model, plus Buy & Hold.
-
-(test period 2023-01-01 to 2024-12-31, net of costs, run once):
+6. **Final stage** (`stages/final.py`): `python main.py final` runs every model in the `final` block of [setting.yaml](../setting.yaml) once on the test period (2023-01-01 to 2024-12-31, net of costs).
 
    | Model | Net Sharpe, train | Net Sharpe, test | Return, gross | Return, net | Max drawdown, net | Round trips | Time invested |
    |---|---|---|---|---|---|---|---|
@@ -133,9 +136,13 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
    | RSI 14/30/70 (15m) | −0.60 | −0.19 | +62% | −18% | −37.5% | 226 | 47% |
    | Buy & Hold (4h) | 0.61 | **2.02** | +466% | +465% | −26.2% | 1 | 100% |
 
-   - **Against Buy & Hold:** both chosen models lose on net Sharpe (1.70 and 1.81 against 2.02) and on return.
-   - **Against the classic parameters:** both chosen models win (1.70 against 1.38, and 1.81 against −0.19), so the search was better than using the defaults.
-   - **Why:** BTC rose about 5.6 times in 2023-2024. A long-or-flat strategy only beats Buy & Hold by being out during falls, so in a market that mostly rose, time out of the market cost return. The SMA drawdown was even deeper than Buy & Hold, because it exits after part of a fall has already happened.
-   - **Costs:** RSI 14/30/70 makes 226 round trips, and costs turn its +62% gross into −18% net.
-   - **Train against test:** every model has a higher Sharpe on test than on train, Buy & Hold included. The test market was easier, not the strategies better. On train, which includes the falls of 2018 and 2022, SMA chosen beat Buy & Hold (1.21 against 0.61).
+**Insights (Case 1)**
+- **Against Buy & Hold:** both chosen models lose on net Sharpe (1.70 and 1.81 against 2.02) and on return.
+- **Against the classic parameters:** both chosen models win (1.70 against 1.38, and 1.81 against −0.19), so the search beat the defaults.
+- **Why:** BTC rose about 5.6 times in 2023-2024. A long-or-flat strategy only beats Buy & Hold by being out during falls, so in a mostly rising market, time out of the market cost return. SMA's drawdown was even deeper than Buy & Hold's, because it exits after part of a fall has already happened.
+- **Costs:** RSI 14/30/70 makes 226 round trips, and costs turn its +62% gross into −18% net.
+- **Train against test:** every model, Buy & Hold included, has a higher Sharpe on test than on train. The test market was easier; the strategies were not better. On train, which includes the falls of 2018 and 2022, SMA chosen beat Buy & Hold (1.21 against 0.61).
 
+**Ongoing (Case 2: Rolling Update)**
+1. **Sweep** ([sweep.py](../src/sweep.py)): moved the sweep code here and made it run on several CPU cores.
+2. **Cleanup:** removed the files that only Case 1 needed.

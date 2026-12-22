@@ -4,10 +4,12 @@ The goal is a **final result** for each strategy: how well it works after costs,
 
 | Case | How the parameters are chosen | Final result | Status |
 |---|---|---|---|
-| **1. Fixed** | Once, from the train period | One run on the test period (2023-2024) | **Now** |
-| **2. Rolling** | Again every chunk of 10,000 candles: IS chooses, OOS filters | Live chunks joined, up to 31 Dec 2024 | Later, see section 6 |
+| **1. Fixed** | Once, from the train period | One run on the test period (2023-2024) | **Done** 22 Dec, section 1 |
+| **2. Rolling** | Again every chunk of 10,000 candles: IS chooses, OOS filters | Live chunks joined, up to 31 Dec 2024 | **Now**, section 6 |
 
-Case 2 starts only after the Case 1 final result is in the log. It needs topics I haven't learned yet, and those are listed in section 6 too.
+Case 1 is finished and in the log. What is left of it is the write-up and hand-in, all in Step 13. Case 2 is the new phase, Steps 14-22: two steps to prepare the branch (multicore search, remove Case 1-only code), then the rolling optimization itself.
+
+`local` is now for Case 2 only. Case 1's code stays complete on `main` and on the frozen branch `Finish-Choose-Once`. Step 13 needs that code, so do it on a branch made from `main`, or before Step 15 deletes it from `local`.
 
 The plan also covers the three required exercises and the end-of-week-2 deliverables. The math topics (OLS, MSE gradient) are separate.
 
@@ -22,6 +24,7 @@ Dates assume Day 1 is Wed 16 Dec 2026 and there are 10 working days, Monday to S
 | 3. Parameter search | Every model in the SMA and RSI matrices is run on train, and one model of each is chosen from a stable cluster by a rule written down in advance |
 | 4. Final result, Case 1 | The chosen models are run once on test and the table below is filled in |
 | 5. Performance analysis | Each notebook explains the final result: cumulative return, Sharpe and max drawdown, gross and net, against Buy & Hold |
+| 6. Final result, Case 2 | Each walk-forward's live chunks are joined and compared with Buy & Hold on the same dates (section 6) |
 
 Also due: a before/after lookahead example, a documented repo, and daily logs.
 
@@ -30,17 +33,21 @@ Also due: a before/after lookahead example, a documented repo, and daily logs.
 | Model | Net Sharpe, train | Net Sharpe, test | Cum. return, gross | Cum. return, net | Max DD, net | Round trips | Time invested |
 |---|---|---|---|---|---|---|---|
 | SMA, chosen (14/190, `4h`) | 1.21 | 1.70 | 246% | 224% | -30.8% | 21 | 62% |
-| SMA 20/50 (`4h`) | 0.47 | 1.38 | 173% | 138% | -25.2% | 46 | 56% |
 | RSI, chosen (21/38/83, `15m`) | 0.53 | 1.81 | 370% | 341% | -24.8% | 22 | 97% |
-| RSI 14/30/70 (`15m`) | -0.60 | -0.19 | 62% | -18% | -37.5% | 226 | 47% |
-| Buy & Hold (`4h`) | 0.61 | **2.02** | 466% | 465% | -26.2% | 1 | 100% |
+| SMA, default (20/50, `1h`) | 0.26 | 0.85 | 220% | 65% | -36.0% | 222 | 55% |
+| RSI, default (14/30/70, `1h`) | -0.43 | 0.25 | 29% | 6% | -23.8% | 65 | 44% |
+| Buy & Hold (`1h`) | 0.61 | **2.02** | 466% | 465% | -26.2% | 1 | 100% |
 
-Every column after the first Sharpe is measured on test. The main number is **net Sharpe on test, compared with Buy & Hold**. The other columns explain it. Run once on 22 Dec 2026 with `python main.py final`.
+Every column after the first Sharpe is measured on test. The main number is **net Sharpe on test, compared with Buy & Hold**. The other columns explain it. The test columns come from `python main.py final`, which saves `reports/final/final_test_summary.csv`. The train Sharpes of the chosen models come from `reports/final/<sma|rsi>/*_train_summary.csv`. Those of the defaults and Buy & Hold come from the Step 8 summaries in `reports/summary/`, because the final stage runs the defaults on test only.
 
-- Both chosen models lose to Buy & Hold on test (net Sharpe 1.70 and 1.81 against 2.02), but both beat their classic parameters (1.38 and -0.19).
+- Both chosen models lose to Buy & Hold on test (net Sharpe 1.70 and 1.81 against 2.02), but both beat the defaults (0.85 and 0.25). So the search did better than the default parameters.
 - 2023-2024 was a strong rising market (Buy & Hold +465%). A long-or-flat strategy only gains on Buy & Hold by being out during falls, so time out of the market mostly cost return here.
+- Costs: SMA 20/50 on `1h` makes 222 round trips, and costs turn its +220% gross into +65% net.
+- Every model has a higher Sharpe on test than on train, Buy & Hold included. The test market was easier; the strategies did not get better. On train, which includes the falls of 2018 and 2022, SMA chosen beat Buy & Hold (1.21 against 0.61).
 
-The classic pairs are the standard defaults: SMA 20/50 and RSI 14/30/70. My mentor suggested SMA 20/50, 34/89 and 50/200, pairs some traders use because they have held up in many market conditions. I kept only 20/50, the default used everywhere else in this project, decided before the test run. The classic pairs are not chosen from our data, so they show whether the search was worth doing.
+The defaults are SMA 20/50 and RSI 14/30/70, the standard parameters used everywhere else in this project. My mentor suggested SMA 20/50, 34/89 and 50/200, pairs some traders use because they have held up in many market conditions. I kept only 20/50, decided before the test run. The defaults are not chosen from our data, so they show whether the search was worth doing.
+
+The first run (22 Dec, Day 6 log) put the defaults on the chosen model's timeframe: SMA 20/50 on `4h` (test net Sharpe 1.38) and RSI 14/30/70 on `15m` (-0.19). The stage now runs them on the project default, `1h`. The chosen models were not changed, and their numbers are the same in both runs.
 
 ## 2. Default setup and parameters to test
 
@@ -135,13 +142,15 @@ How many models can be chosen after steps 1-3:
 
 Most `1d` models trade too rarely, and so do RSI models with extreme levels such as 10/90. RSI 14/30/70 makes 140 round trips on `1h` but only 6 on `1d`, so rule 1 drops it there. This was checked by counting trades only, without looking at any return.
 
-The window size and the "average − std" score are our own choices, not my mentor's (see the questions in section 6). Write down any change to the matrix, dates or rule **before** running the search. If you change the model after seeing the test result, the test period is no longer a fair test.
+The window size and the "average − std" score are our own choices. My mentor answered on 22 Dec: they usually use k-means clustering, and other methods are fine to try. They also don't trade one model: they take the most stable area and run 5-10 models from it, weighted by correlation. Case 1 had already run on test with the rule above, so it stays as it is: changing the rule after seeing the test result would make the test unfair. Case 2 follows my mentor: k-means to find the stable cluster, 5 models from it weighted by correlation, and a decay check on OOS (section 6). Write down any change to the matrix, dates or rule **before** running the search. If you change the model after seeing the test result, the test period is no longer a fair test.
 
 ## 3. Structure and workflow
 
 ```
 main.py              the only file you run: python main.py data | backtest | plot | all | sweep | heatmap | choose | final
-setting.yaml         every parameter (data, periods, strategy, costs, shift, plot, sweep grids)
+                     | rolling_sweep | rolling_choose | rolling_live
+                     (sweep, heatmap, choose and final are deleted in Step 15)
+setting.yaml         every parameter (data, periods, strategy, costs, shift, plot, sweep grids, final models, rolling rules)
 src/
   config.py          load_config(): setting.yaml -> dict, with --set KEY=VALUE overrides
   data_loader.py     download from Binance at any timeframe, cache, check
@@ -150,31 +159,39 @@ src/
   engine.py          signal -> position -> PnL -> trades
   metrics.py         cumulative return, Sharpe, drawdown, one summary row per run
   save.py            file names, read and write everything in reports/
-  sweep.py           (Step 9) run every SMA and RSI model, drop rare models, sweep table -> matrix
-  score.py           (Step 11) window average, std and score for each model, choose the best one
+  sweep.py           make the SMA and RSI models, run them on many cores (Step 14), drop rare models
+  score.py           (Step 19) k-means: scale the parameters, choose the stable cluster, pick the set, correlation weights
+                     (Case 1's window score is deleted in Step 19)
+  rolling.py         (Steps 17-20) chunks, rounds, every model on every chunk, choose per round, join live chunks
   plotting/
     style.py         dark theme and figure size, shared by every chart
     candles.py       candlestick chart
     signals.py       buy/sell markers, SMA lines, RSI panel
     equity.py        equity gross/net/Buy & Hold, drawdown below
-    heatmaps.py      (Step 10) sweep heatmaps, one colour scale per strategy
-    marks.py         (Step 11) star on the chosen model, box around its window
+    heatmaps.py      sweep heatmaps, one colour scale per strategy (deleted in Step 15)
+    marks.py         star on the chosen model, box around its window (deleted in Step 15)
+    rolling.py       (Steps 19-20) chosen parameters per round, live equity with chunk lines
   stages/            one file per stage, each has run(cfg)
     data.py          load or download prices
     backtest.py      one strategy through the engine -> reports/results/, reports/trades/
     plot.py          candles + signals -> reports/figures/
-    sweep.py         (Step 9) both searches, train only -> reports/sweeps/
-    heatmap.py       (Step 10) one heatmap per sweep table -> reports/figures/
-    choose.py        (Step 11) score, choose and mark one SMA and one RSI model -> reports/sweeps/, reports/figures/
-    final.py         (Step 12) chosen and classic models: net Sharpe on train, everything else on test -> reports/summary/, reports/figures/
+    sweep.py         both searches, train only -> reports/sweeps/ (deleted in Step 15)
+    heatmap.py       one heatmap per sweep table -> reports/figures/ (deleted in Step 15)
+    choose.py        score, choose and mark one SMA and one RSI model -> reports/sweeps/, reports/figures/ (deleted in Step 15)
+    final.py         chosen models on train and test, defaults and Buy & Hold on test -> reports/final/ (deleted in Step 15)
+    rolling_sweep.py (Step 18) every model on every chunk -> reports/rolling/sweeps/
+    rolling_choose.py (Step 19) choose on IS, filter on OOS, one row per round -> reports/rolling/
+    rolling_live.py  (Step 20) trade the live chunks, join, compare with Buy & Hold -> reports/rolling/
 tests/               one test file per module
-notebooks/           (Step 13) 01_sma.ipynb, 02_rsi.ipynb
+notebooks/           (Step 13, on `main`) 01_sma.ipynb, 02_rsi.ipynb; (Step 22) 03_rolling.ipynb
 reports/
   figures/           saved charts
   results/           bar-by-bar result per run
   trades/            trades list per run
-  summary/           metrics per run, and the final result table
-  sweeps/            (Step 10) one table per matrix
+  summary/           metrics per run
+  sweeps/            one table per matrix, and the chosen models (deleted in Step 15)
+  final/             Case 1: final_test_summary.csv, and sma/ and rsi/ with summary, trades and charts per period (deleted in Step 15)
+  rolling/           (Step 18) Case 2: sweeps/, choices per round, live results and charts
   report.tex         written report
 logs/LOG.md          daily log
 ```
@@ -194,7 +211,9 @@ fast, slow
                                                -> net return = gross return - turnover x cost
                                    -> Metrics  -> summary, trades, plot
 Search: repeat all of this for each model on train -> cluster scores -> one chosen model per strategy
-Final:  run the chosen models once on test         -> FINAL RESULT
+Final:  run the chosen models once on test         -> FINAL RESULT, Case 1
+Rolling: every model on every chunk -> per round: choose a weighted set of 5-10 models on IS, check for decay on OOS, trade live
+         -> live chunks joined -> FINAL RESULT, Case 2
 ```
 
 **Only the engine shifts.** Strategies return the unshifted signal. If both shift, trades are a bar late; if neither does, you have lookahead.
@@ -209,23 +228,22 @@ Repeat this loop for each step:
 
 ## 4. Timeline
 
-The steps are in section 5.
+The steps are in sections 5 and 6.
 
-| Day | Date | Steps |
-|---|---|---|
-| 1-4 | Wed 16 - Sat 19 Dec | 1-8: data, strategies, engine, metrics, charts, default runs |
-| 5 | Mon 21 Dec | Open items from steps 1-8, then 9: search code |
-| 6 | Tue 22 Dec | 10: run the search on train |
-| 7 | Wed 23 Dec | 11: choose the models, 12: **final result, Case 1** |
-| 8 | Thu 24 Dec | 13: notebooks |
-| 9 | Fri 25 Dec | 14: README and report, then start the topics in section 6 |
-| 10 | Sat 26 Dec | 15: review and hand-in |
+| Day | Date | Steps | Status |
+|---|---|---|---|
+| 1-4 | Wed 16 - Sat 19 Dec | 1-8: data, strategies, engine, metrics, charts, default runs | Done, except the lookahead demo (moved to 13) |
+| 5 | Mon 21 Dec | 9: search code, 10: heatmap code | Done |
+| 6 | Tue 22 Dec | 10: run the search, 11: choose, 12: **final result, Case 1** | Done, one day ahead of plan |
+| 7 | Wed 23 Dec | 13: lookahead demo, notebooks | |
+| 8 | Thu 24 Dec | 13: README, report, review, merge into `main` | |
+| 9 | Fri 25 Dec | 14: multicore search, 15: remove Case 1-only code, 16: Case 2 rules | |
+| 10 | Sat 26 Dec | 17: chunks, 18: rolling sweep code and full run | |
+| After | Mon 28 Dec on | 19: choose per round, 20: live run, 21: analysis, 22: write-up of Case 2 | Depends on my mentor's answer to question 3 in section 7 |
 
-Building Case 2 does not fit before 26 Dec unless Case 1 finishes early.
+If you fall behind, Step 13 comes first: Case 1 must be handed in complete before Case 2 takes any time. In Case 2, cut `15m` first (the slowest), never the OOS filter, the costs or the tests. Decide any cut before running, not after seeing results.
 
-If you fall behind, cut the section 6 reading and optional charts first, then the `15m` and `30m` matrices. Decide that before you run the search, not after seeing results. Never cut the shift, the costs, the tests or the train/test split.
-
-## 5. Step by step
+## 5. Step by step (Case 1)
 
 One sequence from start to finish. A box is ticked only when the code, a test or a saved file proves it. Last recheck: 22 Dec 2026.
 
@@ -317,16 +335,7 @@ The largest gap is the Binance outage of 8-9 February 2018. It is in the warm-up
 - [x] SMA 20/50, RSI 14/30/70 and Buy & Hold on `1h`: results and trades saved in `reports/`
 - [x] Summary file for RSI on `1h`
 - [x] The same three on `1d`, saved in `reports/`
-- [ ] Lookahead demo saved: SMA 20/50 on `1h` with `engine.shift=0` against shift 1 (no `shift0` file in `reports/` now, so run the last command below)
-
-Commands for the open items in steps 7 and 8:
-
-```powershell
-python main.py backtest --set strategy=rsi
-python main.py backtest plot --set data.data_frequency=1d
-python main.py backtest plot --set strategy=rsi --set data.data_frequency=1d
-python main.py backtest --set engine.shift=0
-```
+- [ ] Lookahead demo saved: SMA 20/50 on `1h` with `engine.shift=0` against shift 1. No `shift0` file is in `reports/` now; done in Step 13
 
 Values the engine gives now:
 
@@ -347,7 +356,7 @@ Values the engine gives now:
 - Use SMA for the demo. RSI buys just after a fall, so without the shift it also takes that bar's loss, and lookahead makes it look worse.
 
 ### Step 9: Search code (`sweep.py`, `stages/sweep.py`)
-- [x] Send my mentor the matrices and selection rule (section 2) and the questions in section 6
+- [x] Send my mentor the matrices and selection rule (section 2) and the questions in section 7
 - [x] Replace the `sweep` block in `setting.yaml`. Each range is first value, last value, step, and the last value is included:
 
   ```yaml
@@ -403,19 +412,31 @@ Values the engine gives now:
   One NaN makes the whole window NaN, which is rule 3. The same code works for RSI's three parameters. `scores[0, 0]` belongs to the model in the **middle** of the first window, `matrix[5, 10]`, not to `matrix[0, 0]`.
 - [x] Test it on a small matrix worked out by hand, including one window with a NaN
 - [x] Apply the selection rule and mark each chosen model and its window on the heatmap
-- [x] Write both choices in the log with score, average and std, then **commit**. The commit time proves the choice came before the test run
+- [x] Write both choices in the log with score, average and std, then **commit** (`10c31c0`). The commit time proves the choice came before the test run
 
-### Step 12: Final result, Case 1
-- [x] Add a `final` block to `setting.yaml` with every model in the final result table (5 models). The classic parameters use the `data_frequency` of the chosen model of the same strategy
-- [x] Test: the `final` block matches `chosen_sma.csv` and `chosen_rsi.csv`, and the classic models use the chosen model's timeframe
-- [x] `stages/final.py` has only `run(cfg)` and calls existing functions, no new ones. It computes each signal on the full history, then runs train (for net Sharpe) and test, and saves `reports/summary/final_case1_summary.csv`. Like `sweep`, it is in `main.py` but stays out of `all`
-- [x] Run **once** on test. The planned practice run with test dates inside train was skipped; instead, the train Sharpe column was checked against the sweep tables and matches (1.21, 0.47, 0.53, -0.60)
-- [x] Equity and drawdown chart on test for each chosen model: `final_sma_4h_test_equity.png`, `final_rsi_15m_test_equity.png`
+  | Strategy | Timeframe | Parameters | Net Sharpe, train | Window average | Window std | Score |
+  |---|---|---|---|---|---|---|
+  | SMA | `4h` | `fast` 14, `slow` 190 | 1.21 | 1.115 | 0.090 | 1.026 |
+  | RSI | `15m` | `period` 21, `buy_below` 38, `sell_above` 83 | 0.53 | 0.479 | 0.064 | 0.415 |
+
+### Step 12: Final result, Case 1 (`stages/final.py`)
+- [x] `final` block in `setting.yaml` lists the two chosen models: `label`, `strategy`, `data_frequency` and the strategy's own parameters. The defaults are not in it: they come from the `sma` and `rsi` blocks, on `data.data_frequency` (`1h`)
+- [x] Test `test_final_block_matches_chosen_models`: the block has the rows "SMA, chosen" and "RSI, chosen" in that order, and their parameters equal `chosen_sma.csv` and `chosen_rsi.csv`
+- [x] `stages/final.py`, `run(cfg)`:
+  1. For each chosen model: compute the signal on the full history (warm-up included), then cut it to train and to test
+  2. On each period, run the model and Buy & Hold, and save summary, trades, equity chart and signal chart in `reports/final/<sma|rsi>/`, named like `sma_14_190_4h_test_equity.png`
+  3. Run default SMA, default RSI and Buy & Hold on test at `1h`
+  4. Save one table on test, defaults first, then the chosen models: `reports/final/final_test_summary.csv`
+- [x] New helpers only where needed: `file_name`, `backtest_period` and `plot_signals` in `final.py`; `save_final_csv` and `save_final_figure` in `save.py`. Like `sweep`, the stage is in `main.py` but stays out of `all`
+- [x] Run **once** on test. The planned practice run with test dates inside train was skipped; instead, the train Sharpe of the chosen models was checked against the sweep tables and matches (1.21 and 0.53)
+- [x] Equity, drawdown and signal charts on train and test for each chosen model, 8 charts in `reports/final/sma/` and `reports/final/rsi/`
 - [x] Fill in the final result table in section 1. Git ignores the `.csv`, so this is the copy that is kept
-- [ ] Write the final result in the log, then **commit**
+- [x] Write the final result in the log, then **commit**
+- [ ] The Day 6 log table still shows the first run's defaults (`4h` and `15m`). Add a line to the log with the `1h` defaults from section 1, so the log and the CSV agree
 
-### Step 13: Notebooks (`01_sma.ipynb`, `02_rsi.ipynb`)
-Import from `src/` and don't copy engine code. Both use this outline:
+### Step 13: Wrap-up of Case 1 (notebooks, README, report, hand-in)
+
+Notebooks `notebooks/01_sma.ipynb` and `02_rsi.ipynb` import from `src/` and read the saved files in `reports/`. They don't copy engine code or rerun the search. Both use this outline:
 
 1. The idea, the rule and the parameters
 2. Data and assumptions, including costs
@@ -426,35 +447,101 @@ Import from `src/` and don't copy engine code. Both use this outline:
 7. **Final result**, and train against test
 8. Analysis and limitations
 
+- [ ] Lookahead demo from Step 8: `python main.py backtest --set engine.shift=0`, saved, and shown in notebook section 5
 - [ ] Both notebooks run from top to bottom with *Restart Kernel and Run All*
 - [ ] The analysis answers these questions:
-  - Does the chosen model beat Buy & Hold on test? Does it beat the classic parameters? If not, why not?
+  - Does the chosen model beat Buy & Hold on test? Does it beat the defaults? If not, why not?
   - Are the good models next to each other in the heatmap, or scattered? Is the cluster in the same place on every timeframe?
   - How does the timeframe change the number of trades and the gap between gross and net?
   - Is the drawdown smaller than Buy & Hold, and is it worth any lost return?
   - Are there enough trades to trust the result?
   - What happens to net Sharpe at 30 and 50 bps?
   - 2023-2024 was mostly a rising market. How does that affect a strategy that is sometimes out of the market?
-
-### Step 14: README and report
-- [ ] README: add the `sweep` and `final` stages, the final result table and the limitations
-- [ ] `reports/report.tex`: new matrices, selection rule and final result table in Case 1. Describe Case 2 as planned work
-- [ ] Every number in the README, report and notebooks matches the output
-
-### Step 15: Review and hand-in
+- [ ] README: add the `sweep`, `heatmap`, `choose` and `final` stages, the final result table and the limitations
+- [ ] `reports/report.tex`: matrices, selection rule and the final result table of Case 1. Describe Case 2 as the next phase
+- [ ] Every number in the README, report, notebooks and log matches `reports/final/final_test_summary.csv`
 - [ ] A fresh clone works using only the README, and `pytest` passes there
 - [ ] No data files or secrets are committed
-- [ ] The log is up to date
-- [ ] You can answer the questions in section 7 without notes
-- [ ] `local` is merged into `main` on GitHub
+- [ ] The log is up to date, and you can answer the questions in section 8 without notes
+- [ ] `local` is merged into `main` through a pull request on GitHub
 
-## 6. Later: Case 2 and topics to learn
+## 6. New phase: rolling optimization (Case 2)
 
-Don't start building this until the Case 1 final result is in the log.
+This phase is built on `local`, which is now for Case 2 only. Steps 14 and 15 prepare the branch; Steps 16-22 are the rolling optimization.
 
-### Case 2: rolling optimization (walk-forward)
+### Step 14: Run the search on many cores (`sweep.py`)
 
-My mentor's point: when the data changes, the good cluster moves, so the parameters should move with it. The method is rolling optimization.
+The Case 1 search ran on one core and took about 1 hour 40 minutes. This PC has 20 logical cores. Models don't depend on each other, so they can run at the same time in separate processes. Case 2 runs every model on every chunk, so it needs this most. Do this step while the Case 1 `sweep` stage and its saved tables still exist, so the new code can be checked against them.
+
+- [x] `make_sma_models(fasts, slows)` and `make_rsi_models(periods, buy_belows, sell_aboves)`: the list of strategy objects of one matrix. They take the loops out of `run_sma_sweep` and `run_rsi_sweep`:
+
+  ```python
+  def make_sma_models(fasts, slows):
+      return [SMACrossover(fast, slow) for fast, slow in product(fasts, slows) if fast < slow]
+
+  def make_rsi_models(periods, buy_belows, sell_aboves):
+      return [RSIStrategy(period, buy_below, sell_above)
+              for period, buy_below, sell_above in product(periods, buy_belows, sell_aboves)]
+  ```
+
+- [x] `run_parallel(job, strategies, n_jobs)`: `job(strategy)` for every model, spread over `n_jobs` processes, with the results in the same order as `strategies`:
+
+  ```python
+  from concurrent.futures import ProcessPoolExecutor
+
+  def run_parallel(job, strategies, n_jobs):
+      if n_jobs == 1:
+          return [job(strategy) for strategy in strategies]       # no pool: easier to debug
+      chunksize = max(1, len(strategies) // (n_jobs * 4))         # about 4 batches per process
+      with ProcessPoolExecutor(max_workers=n_jobs) as pool:
+          return list(pool.map(job, strategies, chunksize=chunksize))
+  ```
+
+- [x] `job` is `run_model` with everything except the strategy filled in: `partial(run_model, prices=prices, start=start, end=end, cost_rate=cost_rate)` (`partial` is from `functools`). Each process needs its own copy of `prices`. With `chunksize`, the copy is sent once per batch of models, not once per model
+- [x] Two Windows rules, written in the docstring:
+  - Windows starts each process as a fresh Python that imports `main.py` again. The pool must only start from code under `if __name__ == "__main__":`, which `main.py` already has
+  - `job` must be a function defined at the top of a module, such as `run_model`. A `lambda`, or a function defined inside a test, can't be sent to another process
+- [x] Add `n_jobs: 18` to the `sweep` block: 20 logical cores minus 2, so the PC stays usable while it runs
+- [x] The `sweep` stage builds the models and calls `run_parallel`, then `pd.DataFrame(rows)`. Delete `run_sma_sweep` and `run_rsi_sweep`
+- [x] Tests: rewrite the sweep tests for the new functions (the hand example, and one row equals a single run). Add a test that `n_jobs=2` gives the same table as `n_jobs=1` on a small matrix of made-up prices. `make_sma_models` and `make_rsi_models` give 14,751 and 27,869 models from `setting.yaml`
+- [x] Check on real data: rerun SMA on `4h` (4 minutes on one core) and compare with the saved `reports/sweeps/sma_4h.csv` using `pd.testing.assert_frame_equal`. The tables must be equal
+- [x] Time SMA `4h` with `n_jobs` 1, 6, 12 and 18, and write the times here. Expect less than an 18× speed-up: starting processes and sending `prices` take time, and logical cores are not all full cores
+  | n_jobs | Time | Speed-up |
+  |---|---|---|
+  | 1  | 62s | 1× |
+  | 6  | 17s | 3.6× |
+  | 12 | 14s | 4.4× |
+  | 18 | 16s | 3.9× |
+
+### Step 15: Remove the code only Case 1 needs
+
+Case 1 stays complete on `main` and on `Finish-Choose-Once`, so nothing is lost: anything deleted here can be read back from there. Keep the code both cases share. Delete what only Case 1 uses.
+
+| Where | Keep (Case 2 uses it) | Delete (only Case 1 uses it) |
+|---|---|---|
+| `src/` modules | `config`, `data_loader`, `strategies`, `costs`, `engine`, `metrics` | |
+| `sweep.py` | `expand_range`, `run_model`, `make_sma_models`, `make_rsi_models`, `run_parallel`, `drop_rare_models` | `to_matrix` (only the heatmaps use it) |
+| `score.py` | `cluster_scores`, `score_models` (Step 19 deletes them later: k-means replaces the window) | `choose_model`: it compares the 5 timeframes, and Case 2 chooses within one |
+| `save.py` | `make_name`, `save_to_csv`, `load_result`, `save_summary`, `finish_figure` | `save_sweep`, `load_sweep`, `save_final_csv`, `save_final_figure`, `FINAL_DIR` |
+| `plotting/` | `style`, `candles`, `signals`, `equity` | `heatmaps.py`, `marks.py` |
+| `stages/` | `data`, `backtest`, `plot`: one model on any period, useful to check a live chunk by eye | `sweep.py` (train only; `rolling_sweep` replaces it), `heatmap.py`, `choose.py`, `final.py` |
+| `main.py` | `data`, `backtest`, `plot`, `all` | `sweep`, `heatmap`, `choose`, `final` |
+| `setting.yaml` | `data`, `periods`, `run_period`, `plot`, `strategy`, `sma`, `rsi`, `costs`, `engine`; in `sweep` the grids, `window` and `n_jobs` | `final`; `sweep.min_round_trips` and `sweep.*.data_frequency` (Case 2 sets its own in `rolling`) |
+| `tests/` | the tests of everything kept | `test_heatmaps.py`, `test_marks.py`, `test_final_block_matches_chosen_models`, `test_choose_model_compares_timeframes`, `test_save_sweep_writes_one_row_per_model`, `test_to_matrix_matches_hand_example` |
+| `reports/` | `report.tex` (rewritten for Case 2 in Step 22); the default runs, which `python main.py all` writes again | `final/`, `sweeps/`, `figures/heatmap_*` |
+
+- [x] Step 14 is done first: its check needs the Case 1 `sweep` stage and `reports/sweeps/`
+- [x] Before deleting a function, search for its name to see what still uses it
+- [x] Delete what the table lists
+- [x] Keep sections 1-5 of this plan: they record the Case 1 rules that Case 2 reuses
+- [x] README: remove the deleted stages, and say that Case 1 lives on `main`
+- [x] `pytest` passes, and `python main.py all` still runs
+- [x] A search for `final`, `choose_model`, `heatmap`, `marks` and `load_sweep` in `src/`, `tests/`, `main.py` and `setting.yaml` finds nothing left over
+- [x] **Commit** the deletion as one commit ("Remove Case 1-only code"), so it is easy to read back
+
+### The idea
+
+Case 1 chose one model on 2018-2022 and kept it for 2023-2024. My mentor's point: when the market changes, the good cluster moves, so the parameters should move with it. Case 2 tests that by choosing again and again, each time on recent data only. The method is rolling optimization (walk-forward).
 
 Split the data of one timeframe into chunks of **10,000 candles**. Each round uses three chunks in a row:
 
@@ -466,41 +553,266 @@ round 3:               [ IS ][ OOS ][LIVE]
 result:                [ L3 ][ L4 ][ L5 ]   joined into one equity curve
 ```
 
-1. **IS (in-sample):** score the whole matrix and choose the best model with the same rule as Case 1.
-2. **OOS (out-of-sample):** a filter. The chosen model must also pass on data it was not chosen from.
-3. **Live:** trade the model that passed, with nothing changed. **Only live results count.**
+1. **IS (in-sample):** find the most stable cluster of the matrix with **k-means clustering**. Take **5 models** from it, not one, and weight them by how correlated they are on IS. These models with their weights are the round's **set**.
+2. **OOS (out-of-sample):** a filter. The set must still make money on data it was not chosen from, **and its Sharpe must not decay** too much from IS.
+3. **Live:** trade the set that passed, with nothing changed. **Only live results count.**
 4. Move forward one chunk and repeat. Each round is independent: it doesn't use anything chosen in an earlier round.
+
+This is how my mentor works (22 Dec): after the backtest, don't take the parameters with the best metric. Find the clusters with k-means, take the most stable area and run 5-10 parameter sets from it, weighted by the correlations of the strategies in the cluster. In OOS, a profit is not enough. If IS has Sharpe 3 and OOS falls to Sharpe 1, it still makes money, but the alpha is decaying, so it is dropped.
 
 The final result is the live chunks joined into one equity curve, against Buy & Hold on the same dates.
 
 One rule stays: **a chunk is never traded with parameters chosen or filtered on that same chunk.** That would be lookahead. The OOS chunk is used for the decision, so it is no longer clean. That is why the result comes only from the third chunk.
 
-What 10,000 candles means from 2018-08-01 to 2024-12-31, with chunks counted back from the last candle of 2024 (approximate, data gaps not counted):
+What 10,000 candles means from 2018-08-01 to 2024-12-31 (2,345 days), with chunks counted back from the last candle of 2024. These are estimates from the calendar; Step 17 replaces them with the real dates:
 
-| Timeframe | One chunk | Chunks | Live chunks | Live from |
-|---|---|---|---|---|
-| `15m` | ~104 days | 22 | 20 | ~Apr 2019 |
-| `30m` | ~208 days | 11 | 9 | ~Nov 2019 |
-| `1h` | ~417 days | 5 | 3 | ~Jul 2021 |
-| `4h` | ~4.6 years | 1 | 0 | not possible |
-| `1d` | ~27 years | 0 | 0 | not possible |
+| Timeframe | Candles | One chunk | Chunks | Rounds = live chunks | Live from |
+|---|---|---|---|---|---|
+| `15m` | ~225,000 | ~104 days | 22 | 20 | ~Apr 2019 |
+| `30m` | ~112,600 | ~208 days | 11 | 9 | ~Nov 2019 |
+| `1h` | ~56,300 | ~417 days | 5 | 3 | ~Jul 2021 |
+| `4h` | ~14,100 | ~4.6 years | 1 | 0 | not possible |
+| `1d` | ~2,345 | ~27 years | 0 | 0 | not possible |
 
-Chunks don't line up across timeframes, so each timeframe runs its own walk-forward. Case 1 chooses across all 5 timeframes; Case 2 doesn't.
+Chunks don't line up across timeframes, so each timeframe runs its own walk-forward. Case 1 chooses across all 5 timeframes; Case 2 doesn't. With 2 strategies and 3 timeframes, that is **6 walk-forwards**.
 
-To decide before running it:
+### Rules, fixed before the first run
 
-| Decision | Suggestion | Why |
+These are my defaults. The ones marked * wait for my mentor's answer (section 7), but the work goes ahead with the default.
+
+| Decision | Rule | Why |
 |---|---|---|
-| Where chunks start | Count back from the last candle of 2024 | The last live chunk ends on the last date. The leftover candles at the start are not used |
-| `4h` and `1d` | Leave them out of Case 2 | Fewer than 30,000 candles, so not even one round |
-| OOS filter | Pass if OOS net Sharpe > 0 | Simple, and written down before the run |
-| Model fails the filter | Stay in cash for that live chunk | Going down the IS ranking until one passes would turn OOS into a second choice |
-| `min_round_trips` per chunk | About 4 (15 × 10,000 / 38,700 `1h` candles in train) | The Case 1 rule, scaled to a shorter period |
-| Live run | Run the engine on each live chunk on its own, then join the equity curves | Rounds are independent |
-| Speed | Run every model once on all data and save net Sharpe for each chunk | One sweep per timeframe, not one per round |
-| Comparing with Case 1 | Also report Case 2 on 2023-2024 alone | The two cases can only be compared on the same dates |
+| Period | 2018-08-01 to 2024-12-31, the same as Case 1 train + test | Same warm-up as Case 1. Signals are still computed on the full history from 2018-01-01 |
+| Where chunks start | Count back from the last candle of 2024. The leftover candles at the start are not used | The last live chunk ends on the last date |
+| Timeframes * | `15m`, `30m`, `1h`. Leave out `4h` and `1d` | Fewer than 30,000 candles, so not even one round |
+| Matrices | The same as Case 1 (`sweep` block). Case 1's window is not used: k-means finds the cluster | Only the period changes, so the two cases can be compared |
+| `min_round_trips` per chunk * | `15m`: 3, `30m`: 3, `1h`: 4 | Case 1's 15 scaled to a chunk (15 × chunk days / 1,614 train days = 1, 2, 4), with a floor of 3 so a Sharpe never rests on one or two trades |
+| Models k-means sees * | The top 10% of the IS chunk by net Sharpe, after dropping rare models | A cluster of good models is what we look for. Bad models only add clusters we would never choose |
+| Where k-means puts them * | Each parameter scaled to 0-1 by its range in the `sweep` block (`fast`: (fast − 2) / 98), then k-means with **k = 8** on the scaled parameters. Net Sharpe is not a feature. `random_state=0` | Clusters are areas of the matrix. Without scaling, `slow` (range 197) spreads twice as far as `fast` (range 98), so k-means would cut the matrix mostly along `slow`. The same scale in every round. k-means starts from random centres, so a fixed seed gives the same clusters every run |
+| The stable cluster * | Skip clusters with fewer than 25 models. Score each cluster: average − std of its models' net Sharpe. The highest score wins | A stable cluster is big, good and even. The same "average − std" idea as Case 1, now per cluster |
+| No cluster big enough | No set: stay in cash for that live chunk | Like rule 3 of Case 1: no stable area, no trade |
+| Models in the set * | 5 models spread over the cluster: k-means again inside the chosen cluster with k = 5, and the model nearest each centre | My mentor takes 5-10. 5 is the low end. Spread over the area, so they are not 5 copies of one model and the correlation weights have something to do. Not the 5 best Sharpes: that would be choosing by best metric again |
+| Weights * | Correlation of the 5 models' IS daily net returns. `weight ∝ 1 / average correlation with the other 4` (floor 0.1), then scaled to sum to 1 | A model that moves less like the others adds more diversification, so it gets more weight. The floor stops one weight from exploding |
+| How a set trades | Each model trades its own share of the money (its weight) from the start of the chunk, with no rebalancing. Set equity = Σ weight × model equity | Like 5 separate accounts: no hidden rebalancing costs |
+| OOS filter * | Pass if the set's OOS net Sharpe is > 0 **and** at least 0.5 × its IS net Sharpe. IS net Sharpe ≤ 0, or no trades in OOS (Sharpe NaN), fails | My mentor's decay check. 0.5 is my threshold: IS 3 → OOS 1 fails, IS 2 → OOS 1.2 passes |
+| Set fails the filter * | Stay in cash for that live chunk | Swapping models in after seeing OOS would turn OOS into a second choice |
+| Each chunk run | Engine on the chunk alone, starting flat | IS, OOS and live are measured the same way, and rounds stay independent |
+| End of a chunk, for a set | If a model's position is 1 on the last bar, charge it one exit cost there. Done the same way on IS, OOS and live | The next chunk starts flat, so the position is sold. Without this, about 20 exits on `15m` would be free. The same on IS and OOS so the decay check compares like with like |
+| Reporting | All 6 walk-forwards, and also each one cut to 2023-2024 | Choosing the best walk-forward afterwards is a choice made on live data. Case 1 can only be compared on the same dates |
 
-By then the 2023-2024 result of Case 1 is already known, so fix these decisions before the first Case 2 run and don't adjust them afterwards.
+By now the 2023-2024 result of Case 1 is known, so commit these rules before the first Case 2 run and don't adjust them afterwards.
+
+### Step 16: Write the rules down
+- [ ] Send my mentor the questions in section 7 (the * rules above)
+- [ ] Add a `rolling` block to `setting.yaml`:
+
+  ```yaml
+  rolling:                      # Case 2: walk-forward, chunks counted back from the last candle
+    period: ["2018-08-01", "2024-12-31"]
+    chunk_size: 10000           # candles per chunk
+    data_frequency: [15m, 30m, 1h]
+    min_round_trips: {15m: 3, 30m: 3, 1h: 4}
+    top_share: 0.10             # k-means sees the top 10% of models by IS net Sharpe
+    n_clusters: 8               # k of the k-means
+    min_cluster_size: 25        # smaller clusters can't be chosen
+    n_models: 5                 # models in each round's set, spread over the chosen cluster
+    min_avg_corr: 0.1           # floor on the average correlation in the weights
+    oos_min_sharpe: 0           # pass if the set's OOS net Sharpe > this
+    oos_min_ratio: 0.5          #   and >= this x its IS net Sharpe (decay check), else cash
+    compare: ["2023-01-01", "2024-12-31"]   # also report the live result on these dates only
+  ```
+
+  The matrices (`fast`, `slow`, `period`, ...) are read from the `sweep` block, so they are not repeated here. Their first and last values also scale the parameters for k-means.
+- [ ] Test: the `rolling` block loads, every timeframe in `data_frequency` has a `min_round_trips`, `n_models` is between 5 and 10, and `min_cluster_size` is at least `n_models`
+- [ ] **Commit** before any Case 2 run. The commit time proves the rules came first
+
+### Step 17: Chunks and rounds (`rolling.py`)
+- [ ] `make_chunks(index, size)`: the (first time, last time) of each full chunk, oldest first, counted back from the last bar:
+
+  ```python
+  def make_chunks(index, size):
+      n = len(index) // size                           # full chunks only
+      first = len(index) - n * size                    # leftover candles at the start, unused
+      return [(index[first + k * size], index[first + (k + 1) * size - 1]) for k in range(n)]
+  ```
+
+  `index` is the price index already cut to `rolling.period`. Chunks count rows, not days, so a filled gap still counts as one candle.
+- [ ] `make_rounds(n_chunks)`: one dict per round, with chunk numbers counted from 1:
+
+  ```python
+  def make_rounds(n_chunks):
+      return [{"round": k, "is": k, "oos": k + 1, "live": k + 2} for k in range(1, n_chunks - 1)]
+  ```
+
+- [ ] Test with a hand example: 25 bars and `size` 10 give 2 chunks, bars 5-14 and 15-24, bars 0-4 unused, and 0 rounds. 35 bars give 3 chunks and 1 round
+- [ ] Test: every chunk has exactly `size` bars, chunks don't overlap, and the last chunk ends on the last bar
+- [ ] Print the chunks of `15m`, `30m` and `1h` and replace the estimates in the table above with the real dates and counts
+
+### Step 18: Every model on every chunk (`rolling.py`, `stages/rolling_sweep.py`)
+
+One search per timeframe, not one per round. Each model's signal is computed once on the full history, then the engine runs on each chunk on its own. The rounds then choose from this table, and rerun only the 5 models of each set (Step 19 needs their bar-by-bar returns for the correlations).
+
+- [ ] `run_model_chunks(strategy, prices, chunks, cost_rate)`, one row per chunk. It is `run_model` from Case 1 with a loop over chunks:
+
+  ```python
+  def run_model_chunks(strategy, prices, chunks, cost_rate):
+      signal = strategy.generate_signals(prices)                   # full history, once
+      rows = []
+      for chunk, (start, end) in enumerate(chunks, start=1):
+          result = run_backtest(prices.loc[start:end], signal.loc[start:end], cost_rate)
+          rows.append({**vars(strategy), "chunk": chunk, **summarize(result)})
+      return rows
+  ```
+
+- [ ] Run it on many cores with Step 14's functions, so one function serves both strategies:
+
+  ```python
+  job = partial(run_model_chunks, prices=prices, chunks=chunks, cost_rate=cost_rate)
+  results = run_parallel(job, make_sma_models(fasts, slows), n_jobs)     # one list of rows per model
+  table = pd.DataFrame([row for rows in results for row in rows])         # flatten into one table
+  ```
+
+- [ ] If a model is already long when a chunk starts, the chunk buys at its second bar and pays the cost. That is what starting the model fresh on that chunk would do. Write this in the docstring
+- [ ] Test: the row of chunk 2 equals `run_backtest` on chunk 2 alone (SMA 20/50 on made-up prices)
+- [ ] Test: changing a price in the last chunk doesn't change the rows of earlier chunks
+- [ ] Stage `rolling_sweep`: for each timeframe in `rolling.data_frequency` and each strategy, save `reports/rolling/sweeps/<sma|rsi>_<tf>.csv` as soon as it finishes. In `main.py`, not in `all`. Add `save_rolling_csv` to `save.py`, written like the `save_sweep` that Step 15 deletes
+- [ ] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`, with `n_jobs` 1 and 18: the two tables must be equal
+- [ ] Time 200 models on `15m` before the full run. On one core it would take about 1.5 times the Case 1 search for the same three timeframes (2,345 days against 1,614): around 1 hour for SMA and 2 hours for RSI, plus the extra engine calls (22 per model on `15m`). Divide by the speed-up measured in Step 14
+- [ ] Full run. Table sizes: SMA `15m` 14,751 × 22 = 324,522 rows, RSI `15m` 27,869 × 22 = 613,118 rows
+
+### Step 19: Choose a set on IS, check for decay on OOS (`score.py`, `rolling.py`, `stages/rolling_choose.py`)
+
+The rules are in the table above (k-means, the stable cluster, models in the set, weights, how a set trades, OOS filter). Each piece is a small function, so each can be tested on a hand example. The k-means functions and `set_weights` go in `score.py`; the rest in `rolling.py`.
+
+- [ ] Add `scikit-learn>=1.5` to `requirements.txt` and install it. It has `KMeans`
+- [ ] `score.py`: `cluster_scores` and `score_models` (Case 1's window) are no longer used by Case 2. Search for their names, then delete them, their tests in `test_score.py` and `window` in the `sweep` block. Case 1 keeps them on `main`
+- [ ] `scale_params(rows, ranges)`: `ranges` is the strategy's block in `sweep`, for example `{"fast": [2, 100, 1], "slow": [3, 200, 1]}`:
+
+  ```python
+  def scale_params(rows, ranges):
+      """Each parameter to 0-1 by its range in the sweep block, so they all count the same"""
+      return np.column_stack([(rows[p] - first) / (last - first) for p, (first, last, _) in ranges.items()])
+  ```
+
+- [ ] `choose_cluster(is_rows, ranges, min_round_trips, top_share, n_clusters, min_cluster_size)`: the most stable cluster of the IS chunk, or `None` for cash:
+
+  ```python
+  from sklearn.cluster import KMeans
+
+  rows = drop_rare_models(is_rows, min_round_trips).dropna(subset=["sharpe_net"])
+  good = rows[rows["sharpe_net"] >= rows["sharpe_net"].quantile(1 - top_share)]   # top 10%
+  if len(good) < n_clusters:
+      return None                                                  # too few models to cluster: cash
+  labels = KMeans(n_clusters=n_clusters, n_init=10, random_state=0).fit_predict(scale_params(good, ranges))
+  stats = good.groupby(labels)["sharpe_net"].agg(["size", "mean", "std"])   # one row per cluster
+  stats = stats[stats["size"] >= min_cluster_size]
+  if stats.empty:
+      return None                                                  # no cluster big enough: cash
+  score = stats["mean"] - stats["std"]
+  return good[labels == score.idxmax()]
+  ```
+
+  `n_init=10` runs k-means 10 times from different starts and keeps the best split, so one unlucky start doesn't decide the cluster.
+- [ ] `pick_set(cluster, ranges, n_models)`: 5 models spread over the chosen cluster:
+
+  ```python
+  from sklearn.metrics import pairwise_distances_argmin
+
+  points = scale_params(cluster, ranges)
+  centres = KMeans(n_clusters=n_models, n_init=10, random_state=0).fit(points).cluster_centers_
+  nearest = pairwise_distances_argmin(centres, points)            # for each centre, the row of the nearest model
+  return cluster.iloc[np.unique(nearest)]                         # two centres can share one model (rare): keep it once
+  ```
+
+- [ ] `close_out(result, cost_rate)`: if the last position is 1, subtract `cost_rate` from the last bar's `net` and recompute `equity_net`
+- [ ] `run_models(strategies, prices, start, end, cost_rate)`: each model's signal on the full history, `run_backtest` on the chunk alone, then `close_out`. One result per model
+- [ ] `set_weights(corr, min_avg_corr)`: `corr` is the correlation matrix of the models' IS daily net returns (`daily_returns` from `metrics.py`, joined with `pd.concat(axis=1)`, then `.corr()`):
+
+  ```python
+  n = len(corr)
+  avg = (corr.sum() - 1) / (n - 1)                 # each row's sum includes 1 for the model itself
+  raw = 1 / avg.clip(lower=min_avg_corr)
+  return raw / raw.sum()
+  ```
+
+- [ ] `combine(results, weights)`: one result for the set. Each model trades its weight of the money from the start of the chunk, with no rebalancing:
+
+  ```python
+  set_ = pd.DataFrame({col: sum(w * r[col] for w, r in zip(weights, results))
+                       for col in ["equity_gross", "equity_net", "position"]})
+  for kind in ["gross", "net"]:
+      equity = set_[f"equity_{kind}"]
+      set_[kind] = equity / equity.shift(1, fill_value=1) - 1      # the set's bar returns
+  ```
+
+  `summarize()` counts round trips from a 0/1 position, so for a set add up the models' round trips instead. `position` is now the share of money invested, so its mean is still `time_invested`.
+- [ ] `passes_oos(is_sharpe, oos_sharpe, min_sharpe, min_ratio)`, my mentor's decay check:
+
+  ```python
+  return is_sharpe > 0 and oos_sharpe > min_sharpe and oos_sharpe >= min_ratio * is_sharpe
+  ```
+
+  Any comparison with NaN is False, so no trades fails.
+- [ ] `choose_round(...)`: `choose_cluster` and `pick_set` on the IS rows of the Step 18 table; `run_models` on IS, then `set_weights` from those results; `combine` on IS and on OOS with the **same** weights; `passes_oos`. It returns one row per round (the IS, OOS and live dates, the cluster's size, average, std and score, the set's IS and OOS net Sharpe, OOS / IS, `passed`) and one row per model of the set (parameters, IS net Sharpe, weight)
+- [ ] Tests with hand examples:
+  - `scale_params`: the first value of a range gives 0, the last 1, the middle 0.5
+  - `choose_cluster`: made-up rows with two blobs far apart on the grid, 30 models each. Blob A has net Sharpe 1.0 ± 0.05; blob B alternates 0.5 and 2.5, so it holds the best single model. With `top_share` 1, `n_clusters` 2 and `min_cluster_size` 25, blob A is chosen (score about 0.95 against about 0.5). With `min_cluster_size` 31, the result is `None`
+  - `pick_set`: on blob A, 5 different models, all from the blob, and spread out: together they cover at least half of the blob's range in each parameter
+  - `set_weights`: correlations A-B 0.9, A-C 0.5, B-C 0.5 give averages 0.7, 0.7, 0.5 and weights 0.294, 0.294, 0.412
+  - `combine`: two models at 0.5 each, one flat, one +10%: the set ends at +5%
+  - `close_out`: a chunk that ends long pays one exit cost on the last bar; one that ends flat pays nothing
+  - `passes_oos`: IS 3 → OOS 1 fails, IS 2 → OOS 1.2 passes, IS -1 → OOS 0.5 fails, OOS NaN fails
+- [ ] Test (no lookahead): changing prices in the live chunk changes nothing; changing the OOS chunk can change `passed`, but never the set or its weights
+- [ ] Stage `rolling_choose`: for each walk-forward, save `reports/rolling/choices_<sma|rsi>_<tf>.csv` (one row per round) and `sets_<sma|rsi>_<tf>.csv` (one row per model per round)
+- [ ] Charts (`plotting/rolling.py`):
+  - The set's parameters against round, for example `fast` and `slow` for SMA, with the chosen cluster's centre larger than the 5 models. This shows whether the cluster moves, which is my mentor's claim
+  - For the first and last round of each walk-forward: the top 10% of models as dots coloured by k-means cluster, the chosen cluster outlined and the 5 models marked. SMA: `fast` against `slow`; RSI: `buy_below` against `sell_above`, one panel per few `period` values. This shows whether the clusters are real areas
+  - IS and OOS net Sharpe of the set against round, with the rounds that failed marked. This shows the decay
+- [ ] **Commit** the choices before the live run, for the same reason as Step 11
+
+### Step 20: Trade the live chunks and join them (`rolling.py`, `stages/rolling_live.py`)
+- [ ] For each round: if `passed`, `combine(run_models(...), weights)` on the live chunk alone, with the set and weights from Step 19. If not, stay in cash: position 0 and return 0 on every bar
+- [ ] `join_live(results)`: `pd.concat` the live chunks in order, then recompute `equity_gross` and `equity_net` as `(1 + returns).cumprod()` over the whole joined series
+- [ ] Test with two hand chunks: the joined equity is the product of the two, and a cash chunk keeps equity flat
+- [ ] Buy & Hold: one run over the whole live span (first live bar to the last bar of 2024), same costs
+- [ ] Summary with `summarize()` for each walk-forward and its Buy & Hold, on the whole live span and on 2023-2024 alone (cut the returns, then recompute equity from 1). Save `reports/rolling/live_summary.csv`
+- [ ] Chart: live equity against Buy & Hold with drawdown below, a vertical line at each chunk boundary, and cash chunks shaded
+- [ ] Run **once**. Report all 6 walk-forwards
+
+### Step 21: Results and analysis
+
+Fill in this table, one row per walk-forward:
+
+| Strategy | Timeframe | Live from | Rounds | Rounds traded | Net Sharpe, live | Buy & Hold, same dates | Net Sharpe, 2023-2024 | Cum. return, net | Max DD, net | Round trips |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SMA | `15m` | | | | | | | | | |
+| SMA | `30m` | | | | | | | | | |
+| SMA | `1h` | | | | | | | | | |
+| RSI | `15m` | | | | | | | | | |
+| RSI | `30m` | | | | | | | | | |
+| RSI | `1h` | | | | | | | | | |
+
+Case 1 on 2023-2024, for comparison: SMA chosen 1.70, RSI chosen 1.81, Buy & Hold 2.02 (net Sharpe).
+
+- [ ] Fill in the table and write it in the log
+- [ ] The analysis answers these questions:
+  - Does rolling beat Buy & Hold on the same dates? Does it beat Case 1 on 2023-2024?
+  - Does the chosen cluster move from round to round, or jump around at random? (Step 19 chart)
+  - Are the k-means clusters real areas of the matrix, or does k = 8 cut one area in two or join two areas into one? (Step 19 scatter. Analysis only: k is not changed afterwards)
+  - For each round, how does the set's Sharpe fall from IS to OOS to live? That drop is the overfitting bias measured directly
+  - How often does the OOS filter send the strategy to cash, and how often is the reason decay (OOS > 0 but below 0.5 × IS)? Would the rejected sets have lost in their live chunk? (Analysis only: the rule is not changed afterwards)
+  - Did the set of 5 do better live than its best model alone would have? Are the weights far from equal, or are the 5 models so alike that the weights hardly matter? (Analysis only)
+  - Many short chunks (`15m`) or few long ones (`1h`): which works better, and is it the chunk length or the timeframe?
+  - How much do the switches between models cost, compared with Case 1?
+
+### Step 22: Write-up and hand-in of Case 2
+- [ ] `notebooks/03_rolling.ipynb`: the idea and the chunk diagram, the rules, the choices per round, live equity, the results table, analysis and limitations. Runs with *Restart Kernel and Run All*
+- [ ] README: the `rolling_sweep`, `rolling_choose` and `rolling_live` stages and the Case 2 table
+- [ ] `reports/report.tex`: replace "next phase" with the Case 2 method and result
+- [ ] Every number in the README, report, notebook and log matches `reports/rolling/`
+- [ ] `pytest` passes, the log is up to date, and `local` is merged into `main` through a pull request
+
+## 7. Topics to learn and questions for my mentor
 
 ### Topics to learn
 
@@ -509,17 +821,31 @@ From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce
 | Topic | In short | Where it will be used |
 |---|---|---|
 | Overfitting bias | The best of many models looks better than it really is | The reason for everything below |
-| In-sample / out-of-sample (IS/OOS) | Choose on one part of the data, judge on another. Case 1 already does the simplest version (train and test). Still to learn: walk-forward, which repeats the split many times | Case 2 |
-| Monte Carlo simulation | Shuffle or resample the returns or trades thousands of times to see what luck alone can produce | Check whether a final result is better than luck, in both cases |
-| Market regimes | Periods when the market behaves differently: rising, falling, sideways | Split the results by regime. 20/50, 34/89 and 50/200 can be poor in one regime but stable overall |
+| In-sample / out-of-sample (IS/OOS) | Choose on one part of the data, judge on another. Case 1 does the simplest version (train and test). Walk-forward repeats the split many times | Case 2, learned by building it |
+| Monte Carlo simulation | Shuffle or resample the returns or trades thousands of times to see what luck alone can produce | After Case 2: check whether a final result is better than luck, in both cases |
+| Market regimes | Periods when the market behaves differently: rising, falling, sideways | After Case 2: split the results by regime. 20/50, 34/89 and 50/200 can be poor in one regime but stable overall |
+| k-means clustering | Splits points into k groups: put k centres, give each point to its nearest centre, move each centre to the average of its points, repeat until nothing changes | Case 2, Step 19: finds the stable cluster in each IS chunk, then spreads the 5 models over it |
+| Correlation weighting | Give more weight to models that move less like the others, so the set is more diversified | Case 2, Step 19 |
+| Alpha decay | An edge that gets weaker over time, for example as more traders use it. It shows as a lower Sharpe out of sample than in sample | Case 2, the OOS filter |
 
 ### Questions for my mentor
 
-1. Is "average − standard deviation of net Sharpe in a window" a good way to find a stable cluster, or do you use another way?
-2. ~~In Case 2, how much past data should each choice use?~~ Answered: 10,000 candles per chunk, IS → OOS filter → live, each round independent. Still to ask: drop `4h` and `1d`? If the model fails the OOS filter, stay in cash or take the next best?
+1. ~~Is "average − standard deviation of net Sharpe in a window" a good way to find a stable cluster?~~ Answered 22 Dec: my mentor usually uses k-means, and other methods are fine to try. They choose by stable cluster, then take 5-10 models from it, weighted by the correlations of the strategies in the cluster. Still open, with my default in brackets:
+   - k-means on which models and which features? (the top 10% by IS net Sharpe, on their parameters scaled to 0-1; net Sharpe is not a feature)
+   - How do you choose k? (fixed at 8)
+   - Which cluster is "stable"? (the highest average − std of net Sharpe, among clusters of at least 25 models)
+   - Which 5-10 models of the cluster? (5 spread over it: k-means with k = 5 inside the cluster, the model nearest each centre)
+   - Weights from correlation: how exactly? (`1 / average correlation with the others`, scaled to sum to 1)
+2. ~~In Case 2, how much past data should each choice use?~~ Answered: 10,000 candles per chunk, IS → OOS filter → live, each round independent. ~~Is OOS only pass/fail?~~ Answered 22 Dec: check whether the metrics decay. IS Sharpe 3 → OOS Sharpe 1 still makes money, but the alpha is decaying, so drop it. Still open, with my default in brackets:
+   - Drop `4h` and `1d`, which have less than 3 chunks? (yes)
+   - If the set fails the OOS filter, stay in cash or take the next set? (cash)
+   - How much decay is too much? (OOS net Sharpe below 0.5 × IS fails)
+   - Apply the decay check to the whole set, or to each model and drop only the ones that decay? (the whole set)
+   - `min_round_trips` in a chunk: Case 1's 15 scaled down (1, 2, 4), or a floor? (floor of 3)
+   - Charge an exit cost when a chunk ends long? (yes)
 3. Is Case 2 expected by 26 Dec, or can it come after Phase 1?
 
-## 7. Questions your mentor may ask
+## 8. Questions your mentor may ask
 
 1. Where could lookahead enter this project, and how do you prove it doesn't?
 2. Why multiply by √365 here and not √252? Why use daily returns even for hourly bars?
@@ -537,8 +863,17 @@ From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce
 14. Why are there gaps in the data, and why fill them with the last close?
 15. What is survivorship bias, and does it affect this project? (Bitcoin is itself a survivor: many other coins went to zero)
 16. Why don't stock splits and dividends matter here? What are crypto's equivalents? (Forks, token swaps, delistings)
+17. In Case 2, why does only the live chunk count, and not the OOS chunk?
+18. Why must each round be independent of the rounds before it?
+19. Why can't you report only the best of the 6 walk-forwards?
+20. If the chosen parameters jump around from round to round, what does that tell you about the strategy?
+21. Why trade 5 models from the cluster instead of only the best one?
+22. Why give more weight to a model that is less correlated with the others?
+23. OOS made money, so why drop the set? (Alpha decay: IS Sharpe 3 → OOS 1)
+24. How does k-means find clusters, and why scale the parameters before it?
+25. k-means starts from random centres. How do you make sure the same run gives the same set?
 
-## 8. Daily log template
+## 9. Daily log template
 
 ```
 ## YYYY-MM-DD (Day N)

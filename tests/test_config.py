@@ -1,7 +1,6 @@
 import pytest
 
 from config import load_config, apply_override
-from save import load_sweep
 
 
 def test_load_config_has_main_sections():
@@ -27,16 +26,3 @@ def test_override_without_equals_raises():
     cfg = {"engine": {"shift": 1}}
     with pytest.raises(ValueError):                           # passes only if the line below raises ValueError
         apply_override(cfg, "engine.shift")
-
-
-def test_final_block_matches_chosen_models():
-    final = load_config()["final"]
-    models = {model["label"]: model for model in final}          # label -> model, to look each one up by name
-    assert list(models) == ["SMA, chosen", "RSI, chosen"]        # same rows, same order as PLAN.md
-
-    sma = load_sweep("chosen_sma").iloc[0]                       # the row the choose stage saved
-    rsi = load_sweep("chosen_rsi").iloc[0]
-    
-    assert [models["SMA, chosen"][k] for k in ["fast", "slow"]] == [sma["fast"], sma["slow"]]
-    assert ([models["RSI, chosen"][k] for k in ["period", "buy_below", "sell_above"]]
-            == [rsi["period"], rsi["buy_below"], rsi["sell_above"]])

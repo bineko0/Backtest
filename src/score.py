@@ -55,11 +55,3 @@ def score_models(table, params, window):
     # 7     3    12         0.9      0.9  0.7379  0.1621
     # 8     3    13         2.7      NaN     NaN     NaN
 
-
-def choose_model(tables):
-    """The model with the highest score over all timeframes"""
-    labelled = [table.assign(data_frequency=data_frequency) for data_frequency, table in tables.items()]        # add data_freq to list of all 5 tables (to compare across data_freq)    
-    models = pd.concat(labelled, ignore_index=True)                 # number the rows
-    return models.loc[models["score"].idxmax()]                     # pick row with highest score     
-
-    # [fast = 3, slow = 11, score = 0.81835, data_frequency = 1h]
