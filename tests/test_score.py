@@ -9,7 +9,7 @@ from sweep import drop_rare_models, expand_range
 
 SHARPES = [[0.8, 0.8, 0.8, 0.0, 1.5],
            [0.9, 0.9, 0.9, 2.7, 1.5],
-           [1.0, 1.0, 1.0, 0.0, 1.5 """NaN"""]]
+           [1.0, 1.0, 1.0, 0.0, 1.5]]       # cell 4/14 becomes NaN in the tests
 
 
 def make_hand_table():
