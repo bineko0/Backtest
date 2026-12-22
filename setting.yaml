@@ -3,7 +3,7 @@ data:                         # → load_prices(**cfg["data"])
   market_type: spot
   date_start: "2018-01-01"    # always load the full history (warm-up included)
   date_end: "2024-12-31"
-  data_frequency: 1h
+  data_frequency: 15m
 
 periods:                      # signals are computed on full data, then cut to one of these
   train: ["2018-08-01", "2022-12-31"]
@@ -14,16 +14,16 @@ plot:
   window: "2020"              # which candles to draw
   show: false                 # false = save PNG only
 
-strategy: sma                 # which one plot/backtest use: sma | rsi | buy_and_hold
+strategy: rsi                 # which one plot/backtest use: sma | rsi | buy_and_hold
 
 sma:                          # → SMACrossover(**cfg["sma"])
-  fast: 20
-  slow: 50
+  fast: 14
+  slow: 190
 
 rsi:                          # → RSIStrategy(**cfg["rsi"])
-  period: 14
-  buy_below: 30
-  sell_above: 70
+  period: 21
+  buy_below: 38
+  sell_above: 83
 
 costs:                        # → CostModel(**cfg["costs"])
   fee_bps: 10

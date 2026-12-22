@@ -99,11 +99,21 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
    - **Black cells:** no valid model, or fewer than 15 round trips, which is too few to trust.
    - **Trial run:** worked on smaller tables (SMA on 4h and 1d, RSI on 4h). The final figures need the full sweep.
 
-**Ongoing**
-- **Choose stage** ([score.py](../src/score.py)): picks one SMA model and one RSI model from a stable cluster, an area where the neighbouring models are also good, not just the single best result.
-  - **Rule:** score = average net Sharpe of the model and its neighbours − their standard deviation. The highest score across all 5 timeframes wins.
+## 2026-12-22 (Day 6)
 
-**Next**
-- Finish the choose stage and its tests
-- Run the full sweep: 213,100 models, about 1 hour 40 minutes
-- Draw the 10 final heatmaps, then choose the two models
+**Done**
+
+1. **Full sweep:** ran all 213,100 models and drew the 10 final heatmaps.
+2. **Score** ([score.py](../src/score.py)): gives each model a score from its window, the block of neighbouring models around it. This favours a stable area of good models over one lucky result.
+   - **Rule:** score = average net Sharpe of the window − its standard deviation.
+   - **Window:** SMA ±5 `fast` and ±10 `slow` (11 × 21 = 231 models). RSI ±2 on each parameter (5 × 5 × 5 = 125 models). Both are set in [setting.yaml](../setting.yaml).
+   - **No score:** a model gets none if its window is not full, because it sits near the edge of the grid or a neighbour was dropped for having fewer than 15 round trips.
+   - **Choose:** for each strategy, the model with the highest score across all 5 timeframes wins.
+3. **Marks** ([marks.py](../src/plotting/marks.py)): on the winning timeframe's heatmap, a gold star marks the chosen model and a gold box outlines its window. The RSI window spans 5 periods, so its box is drawn on each of those 5 panels.
+4. **Choose stage** ([choose.py](../src/stages/choose.py)): `python main.py choose` scores the sweep tables, saves each chosen model to `reports/sweeps/chosen_sma.csv` and `chosen_rsi.csv`, and saves the marked heatmaps.
+5. **Chosen models** (train period, net of costs):
+
+   | Strategy | Timeframe | Parameters | Net Sharpe | Window average | Window std | Score | Net return | Max drawdown | Round trips |
+   |---|---|---|---|---|---|---|---|---|---|
+   | SMA | 4h | `fast` 14, `slow` 190 | 1.21 | 1.115 | 0.090 | 1.026 | +683% | −44% | 48 |
+   | RSI | 15m | `period` 21, `buy_below` 38, `sell_above` 83 | 0.53 | 0.479 | 0.064 | 0.415 | +69% | −80% | 46 |

@@ -5,7 +5,7 @@ The goal is a **final result** for each strategy: how well it works after costs,
 | Case | How the parameters are chosen | Final result | Status |
 |---|---|---|---|
 | **1. Fixed** | Once, from the train period | One run on the test period (2023-2024) | **Now** |
-| **2. Weekly** | Again every week, from past data only | One joined run up to 31 Dec 2024 | Later, see section 6 |
+| **2. Rolling** | Again every chunk of 10,000 candles: IS chooses, OOS filters | Live chunks joined, up to 31 Dec 2024 | Later, see section 6 |
 
 Case 2 starts only after the Case 1 final result is in the log. It needs topics I haven't learned yet, and those are listed in section 6 too.
 
@@ -139,7 +139,7 @@ The window size and the "average − std" score are our own choices, not my ment
 ## 3. Structure and workflow
 
 ```
-main.py              the only file you run: python main.py data | backtest | plot | all | sweep | final
+main.py              the only file you run: python main.py data | backtest | plot | all | sweep | heatmap | choose | final
 setting.yaml         every parameter (data, periods, strategy, costs, shift, plot, sweep grids)
 src/
   config.py          load_config(): setting.yaml -> dict, with --set KEY=VALUE overrides
@@ -149,18 +149,22 @@ src/
   engine.py          signal -> position -> PnL -> trades
   metrics.py         cumulative return, Sharpe, drawdown, one summary row per run
   save.py            file names, read and write everything in reports/
-  sweep.py           (Steps 9, 11) run every SMA and RSI model, then score the clusters
+  sweep.py           (Step 9) run every SMA and RSI model, drop rare models, sweep table -> matrix
+  score.py           (Step 11) window average, std and score for each model, choose the best one
   plotting/
     style.py         dark theme and figure size, shared by every chart
     candles.py       candlestick chart
     signals.py       buy/sell markers, SMA lines, RSI panel
     equity.py        equity gross/net/Buy & Hold, drawdown below
-    heatmaps.py      (Step 10) sweep heatmaps
+    heatmaps.py      (Step 10) sweep heatmaps, one colour scale per strategy
+    marks.py         (Step 11) star on the chosen model, box around its window
   stages/            one file per stage, each has run(cfg)
     data.py          load or download prices
     backtest.py      one strategy through the engine -> reports/results/, reports/trades/
     plot.py          candles + signals -> reports/figures/
     sweep.py         (Step 9) both searches, train only -> reports/sweeps/
+    heatmap.py       (Step 10) one heatmap per sweep table -> reports/figures/
+    choose.py        (Step 11) score, choose and mark one SMA and one RSI model -> reports/sweeps/, reports/figures/
     final.py         (Step 12) chosen and classic models, test only -> reports/summary/
 tests/               one test file per module
 notebooks/           (Step 13) 01_sma.ipynb, 02_rsi.ipynb
@@ -222,7 +226,7 @@ If you fall behind, cut the section 6 reading and optional charts first, then th
 
 ## 5. Step by step
 
-One sequence from start to finish. A box is ticked only when the code, a test or a saved file proves it. Last recheck: 21 Dec 2026.
+One sequence from start to finish. A box is ticked only when the code, a test or a saved file proves it. Last recheck: 22 Dec 2026.
 
 ### Step 1: Setup
 - [x] Virtual environment, `requirements.txt`, and `pytest.ini` with `pythonpath = src`
@@ -257,7 +261,7 @@ The largest gap is the Binance outage of 8-9 February 2018. It is in the warm-up
 - [x] Tests: hand examples, RSI stays between 0 and 100, bad RSI levels are rejected
 - [x] Test: `SMACrossover` rejects `fast >= slow`
 - [x] No-lookahead tests: signals from the first rows equal the first signals from the full data
-- [x] Those two tests use made-up prices. Now they load the real `1h` file, so `pytest` on a fresh clone would need the download
+- [x] Those two tests use made-up prices, so `pytest` on a fresh clone needs no download
 
 ### Step 4: Costs and engine (`costs.py`, `engine.py`)
 - [x] `CostModel` adds fee, half-spread and slippage into one rate per side
@@ -380,13 +384,13 @@ Values the engine gives now:
 - [x] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`
 
 ### Step 10: Run the search on train
-- [ ] Five SMA tables with 14,751 rows each and five RSI tables with 27,869 rows each in `reports/sweeps/`
-- [ ] SMA heatmaps (`plotting/heatmaps.py`): one per `data_frequency`, `fast` against `slow`, coloured by net Sharpe (code done, final figures need the full tables)
-- [ ] RSI heatmaps: one figure per `data_frequency`, with one small panel per `period` (29 panels), `buy_below` against `sell_above` (code done, final figures need the full tables)
+- [x] Five SMA tables with 14,751 rows each and five RSI tables with 27,869 rows each in `reports/sweeps/`
+- [x] SMA heatmaps (`plotting/heatmaps.py`): one per `data_frequency`, `fast` against `slow`, coloured by net Sharpe
+- [x] RSI heatmaps: one figure per `data_frequency`, with one small panel per `period` (29 panels), `buy_below` against `sell_above`
 - [x] One colour scale for all heatmaps of a strategy, centred on 0
 
 ### Step 11: Choose the models
-- [ ] `cluster_scores(matrix, window)` in `sweep.py`. `matrix` holds net Sharpe, with NaN for invalid or dropped models:
+- [x] `cluster_scores(matrix, window)` in `score.py`. `matrix` holds net Sharpe, with NaN for invalid or dropped models:
 
   ```python
   shape = [2 * steps + 1 for steps in window]              # (5, 10) -> 11 x 21
@@ -396,9 +400,9 @@ Values the engine gives now:
   ```
 
   One NaN makes the whole window NaN, which is rule 3. The same code works for RSI's three parameters. `scores[0, 0]` belongs to the model in the **middle** of the first window, `matrix[5, 10]`, not to `matrix[0, 0]`.
-- [ ] Test it on a small matrix worked out by hand, including one window with a NaN
-- [ ] Apply the selection rule and mark each chosen model and its window on the heatmap
-- [ ] Write both choices in the log with score, average and std, then **commit**. The commit time proves the choice came before the test run
+- [x] Test it on a small matrix worked out by hand, including one window with a NaN
+- [x] Apply the selection rule and mark each chosen model and its window on the heatmap
+- [ ] Write both choices in the log with score, average and std, then **commit**. The commit time proves the choice came before the test run (log done; the choose work is not committed yet)
 
 ### Step 12: Final result, Case 1
 - [ ] Add a `final` block to `setting.yaml` with every model in the final result table. The classic parameters use the `data_frequency` of the chosen model of the same strategy
@@ -444,27 +448,52 @@ Import from `src/` and don't copy engine code. Both use this outline:
 
 Don't start building this until the Case 1 final result is in the log.
 
-### Case 2: parameters updated weekly
+### Case 2: rolling optimization (walk-forward)
 
-My mentor's point: when the data changes, the good cluster moves, so the parameters should move with it.
+My mentor's point: when the data changes, the good cluster moves, so the parameters should move with it. The method is rolling optimization.
 
-Every week:
+Split the data of one timeframe into chunks of **10,000 candles**. Each round uses three chunks in a row:
 
-1. Take only data from **before** Monday 00:00 UTC.
-2. Score the whole matrix on that data and find the stable cluster with the same rule as Case 1.
-3. Trade the chosen model from Monday to Sunday.
-4. Move forward one week. Repeat until 31 Dec 2024.
+```
+chunk:    1      2      3      4      5
+round 1: [ IS ][ OOS ][LIVE]
+round 2:        [ IS ][ OOS ][LIVE]
+round 3:               [ IS ][ OOS ][LIVE]
+result:                [ L3 ][ L4 ][ L5 ]   joined into one equity curve
+```
 
-Then join the weekly signals into one long signal and run the engine **once** on it. The engine doesn't change, and switching models costs money only when the position really changes. The final result is this whole run against Buy & Hold on the same dates.
+1. **IS (in-sample):** score the whole matrix and choose the best model with the same rule as Case 1.
+2. **OOS (out-of-sample):** a filter. The chosen model must also pass on data it was not chosen from.
+3. **Live:** trade the model that passed, with nothing changed. **Only live results count.**
+4. Move forward one chunk and repeat. Each round is independent: it doesn't use anything chosen in an earlier round.
 
-There is no fixed train and test period here, but one rule stays: **a week is never traded with parameters chosen from that same week.** That would be lookahead. Done correctly, every traded week is out-of-sample. This method is called walk-forward.
+The final result is the live chunks joined into one equity curve, against Buy & Hold on the same dates.
+
+One rule stays: **a chunk is never traded with parameters chosen or filtered on that same chunk.** That would be lookahead. The OOS chunk is used for the decision, so it is no longer clean. That is why the result comes only from the third chunk.
+
+What 10,000 candles means from 2018-08-01 to 2024-12-31, with chunks counted back from the last candle of 2024 (approximate, data gaps not counted):
+
+| Timeframe | One chunk | Chunks | Live chunks | Live from |
+|---|---|---|---|---|
+| `15m` | ~104 days | 22 | 20 | ~Apr 2019 |
+| `30m` | ~208 days | 11 | 9 | ~Nov 2019 |
+| `1h` | ~417 days | 5 | 3 | ~Jul 2021 |
+| `4h` | ~4.6 years | 1 | 0 | not possible |
+| `1d` | ~27 years | 0 | 0 | not possible |
+
+Chunks don't line up across timeframes, so each timeframe runs its own walk-forward. Case 1 chooses across all 5 timeframes; Case 2 doesn't.
 
 To decide before running it:
 
 | Decision | Suggestion | Why |
 |---|---|---|
-| How much past data to choose from | The last 52 weeks, chosen again every week | One week is too short: SMA 20/50 on `1h` makes only about 4 buys and sells a week, so its weekly Sharpe is mostly noise |
-| First traded week | Monday 5 Aug 2019 | The first Monday with 52 weeks of scored data before it (from 2018-08-01) |
+| Where chunks start | Count back from the last candle of 2024 | The last live chunk ends on the last date. The leftover candles at the start are not used |
+| `4h` and `1d` | Leave them out of Case 2 | Fewer than 30,000 candles, so not even one round |
+| OOS filter | Pass if OOS net Sharpe > 0 | Simple, and written down before the run |
+| Model fails the filter | Stay in cash for that live chunk | Going down the IS ranking until one passes would turn OOS into a second choice |
+| `min_round_trips` per chunk | About 4 (15 × 10,000 / 38,700 `1h` candles in train) | The Case 1 rule, scaled to a shorter period |
+| Live run | Run the engine on each live chunk on its own, then join the equity curves | Rounds are independent |
+| Speed | Run every model once on all data and save net Sharpe for each chunk | One sweep per timeframe, not one per round |
 | Comparing with Case 1 | Also report Case 2 on 2023-2024 alone | The two cases can only be compared on the same dates |
 
 By then the 2023-2024 result of Case 1 is already known, so fix these decisions before the first Case 2 run and don't adjust them afterwards.
@@ -483,7 +512,7 @@ From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce
 ### Questions for my mentor
 
 1. Is "average − standard deviation of net Sharpe in a window" a good way to find a stable cluster, or do you use another way?
-2. In Case 2, how much past data should each weekly choice use?
+2. ~~In Case 2, how much past data should each choice use?~~ Answered: 10,000 candles per chunk, IS → OOS filter → live, each round independent. Still to ask: drop `4h` and `1d`? If the model fails the OOS filter, stay in cash or take the next best?
 3. Is Case 2 expected by 26 Dec, or can it come after Phase 1?
 
 ## 7. Questions your mentor may ask
