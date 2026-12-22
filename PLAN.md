@@ -7,7 +7,9 @@ The goal is a **final result** for each strategy: how well it works after costs,
 | **1. Fixed** | Once, from the train period | One run on the test period (2023-2024) | **Done** 22 Dec, section 1 |
 | **2. Rolling** | Again every chunk of 10,000 candles: IS chooses, OOS filters | Live chunks joined, up to 31 Dec 2024 | **Now**, section 6 |
 
-Case 1 is finished and in the log. What is left of it is the write-up and hand-in, all in Step 13. Case 2 is the new phase, Steps 14-20.
+Case 1 is finished and in the log. What is left of it is the write-up and hand-in, all in Step 13. Case 2 is the new phase, Steps 14-22: two steps to prepare the branch (multicore search, remove Case 1-only code), then the rolling optimization itself.
+
+`local` is now for Case 2 only. Case 1's code stays complete on `main` and on the frozen branch `Finish-Choose-Once`. Step 13 needs that code, so do it on a branch made from `main`, or before Step 15 deletes it from `local`.
 
 The plan also covers the three required exercises and the end-of-week-2 deliverables. The math topics (OLS, MSE gradient) are separate.
 
@@ -147,6 +149,7 @@ The window size and the "average − std" score are our own choices, not my ment
 ```
 main.py              the only file you run: python main.py data | backtest | plot | all | sweep | heatmap | choose | final
                      | rolling_sweep | rolling_choose | rolling_live
+                     (sweep, heatmap, choose and final are deleted in Step 15)
 setting.yaml         every parameter (data, periods, strategy, costs, shift, plot, sweep grids, final models, rolling rules)
 src/
   config.py          load_config(): setting.yaml -> dict, with --set KEY=VALUE overrides
@@ -156,38 +159,38 @@ src/
   engine.py          signal -> position -> PnL -> trades
   metrics.py         cumulative return, Sharpe, drawdown, one summary row per run
   save.py            file names, read and write everything in reports/
-  sweep.py           run every SMA and RSI model, drop rare models, sweep table -> matrix
-  score.py           window average, std and score for each model, choose the best one
-  rolling.py         (Steps 15-18) chunks, rounds, every model on every chunk, choose per round, join live chunks
+  sweep.py           make the SMA and RSI models, run them on many cores (Step 14), drop rare models
+  score.py           window average, std and score for each model (choose_model deleted in Step 15)
+  rolling.py         (Steps 17-20) chunks, rounds, every model on every chunk, choose per round, join live chunks
   plotting/
     style.py         dark theme and figure size, shared by every chart
     candles.py       candlestick chart
     signals.py       buy/sell markers, SMA lines, RSI panel
     equity.py        equity gross/net/Buy & Hold, drawdown below
-    heatmaps.py      sweep heatmaps, one colour scale per strategy
-    marks.py         star on the chosen model, box around its window
-    rolling.py       (Steps 17-18) chosen parameters per round, live equity with chunk lines
+    heatmaps.py      sweep heatmaps, one colour scale per strategy (deleted in Step 15)
+    marks.py         star on the chosen model, box around its window (deleted in Step 15)
+    rolling.py       (Steps 19-20) chosen parameters per round, live equity with chunk lines
   stages/            one file per stage, each has run(cfg)
     data.py          load or download prices
     backtest.py      one strategy through the engine -> reports/results/, reports/trades/
     plot.py          candles + signals -> reports/figures/
-    sweep.py         both searches, train only -> reports/sweeps/
-    heatmap.py       one heatmap per sweep table -> reports/figures/
-    choose.py        score, choose and mark one SMA and one RSI model -> reports/sweeps/, reports/figures/
-    final.py         chosen models on train and test, defaults and Buy & Hold on test -> reports/final/
-    rolling_sweep.py (Step 16) every model on every chunk -> reports/rolling/sweeps/
-    rolling_choose.py (Step 17) choose on IS, filter on OOS, one row per round -> reports/rolling/
-    rolling_live.py  (Step 18) trade the live chunks, join, compare with Buy & Hold -> reports/rolling/
+    sweep.py         both searches, train only -> reports/sweeps/ (deleted in Step 15)
+    heatmap.py       one heatmap per sweep table -> reports/figures/ (deleted in Step 15)
+    choose.py        score, choose and mark one SMA and one RSI model -> reports/sweeps/, reports/figures/ (deleted in Step 15)
+    final.py         chosen models on train and test, defaults and Buy & Hold on test -> reports/final/ (deleted in Step 15)
+    rolling_sweep.py (Step 18) every model on every chunk -> reports/rolling/sweeps/
+    rolling_choose.py (Step 19) choose on IS, filter on OOS, one row per round -> reports/rolling/
+    rolling_live.py  (Step 20) trade the live chunks, join, compare with Buy & Hold -> reports/rolling/
 tests/               one test file per module
-notebooks/           (Step 13) 01_sma.ipynb, 02_rsi.ipynb; (Step 20) 03_rolling.ipynb
+notebooks/           (Step 13, on `main`) 01_sma.ipynb, 02_rsi.ipynb; (Step 22) 03_rolling.ipynb
 reports/
   figures/           saved charts
   results/           bar-by-bar result per run
   trades/            trades list per run
   summary/           metrics per run
-  sweeps/            one table per matrix, and the chosen models
-  final/             Case 1: final_test_summary.csv, and sma/ and rsi/ with summary, trades and charts per period
-  rolling/           (Step 16) Case 2: sweeps/, choices per round, live results and charts
+  sweeps/            one table per matrix, and the chosen models (deleted in Step 15)
+  final/             Case 1: final_test_summary.csv, and sma/ and rsi/ with summary, trades and charts per period (deleted in Step 15)
+  rolling/           (Step 18) Case 2: sweeps/, choices per round, live results and charts
   report.tex         written report
 logs/LOG.md          daily log
 ```
@@ -232,9 +235,9 @@ The steps are in sections 5 and 6.
 | 6 | Tue 22 Dec | 10: run the search, 11: choose, 12: **final result, Case 1** | Done, one day ahead of plan |
 | 7 | Wed 23 Dec | 13: lookahead demo, notebooks | |
 | 8 | Thu 24 Dec | 13: README, report, review, merge into `main` | |
-| 9 | Fri 25 Dec | 14: Case 2 rules, 15: chunks, 16: rolling sweep code, then start the full run | |
-| 10 | Sat 26 Dec | 17: choose per round, 18: live run | |
-| After | Mon 28 Dec on | 19: analysis, 20: write-up of Case 2 | Depends on my mentor's answer to question 3 in section 7 |
+| 9 | Fri 25 Dec | 14: multicore search, 15: remove Case 1-only code, 16: Case 2 rules | |
+| 10 | Sat 26 Dec | 17: chunks, 18: rolling sweep code and full run | |
+| After | Mon 28 Dec on | 19: choose per round, 20: live run, 21: analysis, 22: write-up of Case 2 | Depends on my mentor's answer to question 3 in section 7 |
 
 If you fall behind, Step 13 comes first: Case 1 must be handed in complete before Case 2 takes any time. In Case 2, cut `15m` first (the slowest), never the OOS filter, the costs or the tests. Decide any cut before running, not after seeing results.
 
@@ -462,7 +465,72 @@ Notebooks `notebooks/01_sma.ipynb` and `02_rsi.ipynb` import from `src/` and rea
 
 ## 6. New phase: rolling optimization (Case 2)
 
-Start only after Step 13 is handed in.
+This phase is built on `local`, which is now for Case 2 only. Steps 14 and 15 prepare the branch; Steps 16-22 are the rolling optimization.
+
+### Step 14: Run the search on many cores (`sweep.py`)
+
+The Case 1 search ran on one core and took about 1 hour 40 minutes. This PC has 20 logical cores. Models don't depend on each other, so they can run at the same time in separate processes. Case 2 runs every model on every chunk, so it needs this most. Do this step while the Case 1 `sweep` stage and its saved tables still exist, so the new code can be checked against them.
+
+- [ ] `make_sma_models(fasts, slows)` and `make_rsi_models(periods, buy_belows, sell_aboves)`: the list of strategy objects of one matrix. They take the loops out of `run_sma_sweep` and `run_rsi_sweep`:
+
+  ```python
+  def make_sma_models(fasts, slows):
+      return [SMACrossover(fast, slow) for fast, slow in product(fasts, slows) if fast < slow]
+
+  def make_rsi_models(periods, buy_belows, sell_aboves):
+      return [RSIStrategy(period, buy_below, sell_above)
+              for period, buy_below, sell_above in product(periods, buy_belows, sell_aboves)]
+  ```
+
+- [ ] `run_parallel(job, strategies, n_jobs)`: `job(strategy)` for every model, spread over `n_jobs` processes, with the results in the same order as `strategies`:
+
+  ```python
+  from concurrent.futures import ProcessPoolExecutor
+
+  def run_parallel(job, strategies, n_jobs):
+      if n_jobs == 1:
+          return [job(strategy) for strategy in strategies]       # no pool: easier to debug
+      chunksize = max(1, len(strategies) // (n_jobs * 4))         # about 4 batches per process
+      with ProcessPoolExecutor(max_workers=n_jobs) as pool:
+          return list(pool.map(job, strategies, chunksize=chunksize))
+  ```
+
+- [ ] `job` is `run_model` with everything except the strategy filled in: `partial(run_model, prices=prices, start=start, end=end, cost_rate=cost_rate)` (`partial` is from `functools`). Each process needs its own copy of `prices`. With `chunksize`, the copy is sent once per batch of models, not once per model
+- [ ] Two Windows rules, written in the docstring:
+  - Windows starts each process as a fresh Python that imports `main.py` again. The pool must only start from code under `if __name__ == "__main__":`, which `main.py` already has
+  - `job` must be a function defined at the top of a module, such as `run_model`. A `lambda`, or a function defined inside a test, can't be sent to another process
+- [ ] Add `n_jobs: 18` to the `sweep` block: 20 logical cores minus 2, so the PC stays usable while it runs
+- [ ] The `sweep` stage builds the models and calls `run_parallel`, then `pd.DataFrame(rows)`. Delete `run_sma_sweep` and `run_rsi_sweep`
+- [ ] Tests: rewrite the sweep tests for the new functions (the hand example, and one row equals a single run). Add a test that `n_jobs=2` gives the same table as `n_jobs=1` on a small matrix of made-up prices. `make_sma_models` and `make_rsi_models` give 14,751 and 27,869 models from `setting.yaml`
+- [ ] Check on real data: rerun SMA on `4h` (4 minutes on one core) and compare with the saved `reports/sweeps/sma_4h.csv` using `pd.testing.assert_frame_equal`. The tables must be equal
+- [ ] Time SMA `4h` with `n_jobs` 1, 6, 12 and 18, and write the times here. Expect less than an 18× speed-up: starting processes and sending `prices` take time, and logical cores are not all full cores
+- [ ] Commit
+
+### Step 15: Remove the code only Case 1 needs
+
+Case 1 stays complete on `main` and on `Finish-Choose-Once`, so nothing is lost: anything deleted here can be read back from there. Keep the code both cases share. Delete what only Case 1 uses.
+
+| Where | Keep (Case 2 uses it) | Delete (only Case 1 uses it) |
+|---|---|---|
+| `src/` modules | `config`, `data_loader`, `strategies`, `costs`, `engine`, `metrics` | |
+| `sweep.py` | `expand_range`, `run_model`, `make_sma_models`, `make_rsi_models`, `run_parallel`, `drop_rare_models` | `to_matrix` (only the heatmaps use it) |
+| `score.py` | `cluster_scores`, `score_models` | `choose_model`: it compares the 5 timeframes, and Case 2 chooses within one |
+| `save.py` | `make_name`, `save_to_csv`, `load_result`, `save_summary`, `finish_figure` | `save_sweep`, `load_sweep`, `save_final_csv`, `save_final_figure`, `FINAL_DIR` |
+| `plotting/` | `style`, `candles`, `signals`, `equity` | `heatmaps.py`, `marks.py` |
+| `stages/` | `data`, `backtest`, `plot`: one model on any period, useful to check a live chunk by eye | `sweep.py` (train only; `rolling_sweep` replaces it), `heatmap.py`, `choose.py`, `final.py` |
+| `main.py` | `data`, `backtest`, `plot`, `all` | `sweep`, `heatmap`, `choose`, `final` |
+| `setting.yaml` | `data`, `periods`, `run_period`, `plot`, `strategy`, `sma`, `rsi`, `costs`, `engine`; in `sweep` the grids, `window` and `n_jobs` | `final`; `sweep.min_round_trips` and `sweep.*.data_frequency` (Case 2 sets its own in `rolling`) |
+| `tests/` | the tests of everything kept | `test_heatmaps.py`, `test_marks.py`, `test_final_block_matches_chosen_models`, `test_choose_model_compares_timeframes`, `test_save_sweep_writes_one_row_per_model`, `test_to_matrix_matches_hand_example` |
+| `reports/` | `report.tex` (rewritten for Case 2 in Step 22) | `final/`, `sweeps/`, `figures/heatmap_*`, and the Case 1 runs in `results/`, `trades/`, `summary/` and `figures/` |
+
+- [ ] Step 14 is done first: its check needs the Case 1 `sweep` stage and `reports/sweeps/`
+- [ ] Before deleting a function, search for its name to see what still uses it
+- [ ] Delete what the table lists
+- [ ] Keep sections 1-5 of this plan: they record the Case 1 rules that Case 2 reuses
+- [ ] README: remove the deleted stages, and say that Case 1 lives on `main`
+- [ ] `pytest` passes, and `python main.py all` still runs
+- [ ] A search for `final`, `choose_model`, `heatmap`, `marks` and `load_sweep` in `src/`, `tests/`, `main.py` and `setting.yaml` finds nothing left over
+- [ ] **Commit** the deletion as one commit ("Remove Case 1-only code"), so it is easy to read back
 
 ### The idea
 
@@ -487,7 +555,7 @@ The final result is the live chunks joined into one equity curve, against Buy & 
 
 One rule stays: **a chunk is never traded with parameters chosen or filtered on that same chunk.** That would be lookahead. The OOS chunk is used for the decision, so it is no longer clean. That is why the result comes only from the third chunk.
 
-What 10,000 candles means from 2018-08-01 to 2024-12-31 (2,345 days), with chunks counted back from the last candle of 2024. These are estimates from the calendar; Step 15 replaces them with the real dates:
+What 10,000 candles means from 2018-08-01 to 2024-12-31 (2,345 days), with chunks counted back from the last candle of 2024. These are estimates from the calendar; Step 17 replaces them with the real dates:
 
 | Timeframe | Candles | One chunk | Chunks | Rounds = live chunks | Live from |
 |---|---|---|---|---|---|
@@ -519,7 +587,7 @@ These are my defaults. The ones marked * wait for my mentor's answer (section 7)
 
 By now the 2023-2024 result of Case 1 is known, so commit these rules before the first Case 2 run and don't adjust them afterwards.
 
-### Step 14: Write the rules down
+### Step 16: Write the rules down
 - [ ] Send my mentor the questions in section 7 (the * rules above)
 - [ ] Add a `rolling` block to `setting.yaml`:
 
@@ -537,7 +605,7 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
 - [ ] Test: the `rolling` block loads, and every timeframe in `data_frequency` has a `min_round_trips`
 - [ ] **Commit** before any Case 2 run. The commit time proves the rules came first
 
-### Step 15: Chunks and rounds (`rolling.py`)
+### Step 17: Chunks and rounds (`rolling.py`)
 - [ ] `make_chunks(index, size)`: the (first time, last time) of each full chunk, oldest first, counted back from the last bar:
 
   ```python
@@ -559,7 +627,7 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
 - [ ] Test: every chunk has exactly `size` bars, chunks don't overlap, and the last chunk ends on the last bar
 - [ ] Print the chunks of `15m`, `30m` and `1h` and replace the estimates in the table above with the real dates and counts
 
-### Step 16: Every model on every chunk (`rolling.py`, `stages/rolling_sweep.py`)
+### Step 18: Every model on every chunk (`rolling.py`, `stages/rolling_sweep.py`)
 
 One search per timeframe, not one per round. Each model's signal is computed once on the full history, then the engine runs on each chunk on its own. The rounds then only read this table.
 
@@ -575,16 +643,23 @@ One search per timeframe, not one per round. Each model's signal is computed onc
       return rows
   ```
 
-- [ ] `run_rolling_sweep(strategies, prices, chunks, cost_rate)`: the rows of every model in one table. The stage builds the list of models, for example `[SMACrossover(f, s) for f, s in product(fasts, slows) if f < s]`, so one function serves both strategies
+- [ ] Run it on many cores with Step 14's functions, so one function serves both strategies:
+
+  ```python
+  job = partial(run_model_chunks, prices=prices, chunks=chunks, cost_rate=cost_rate)
+  results = run_parallel(job, make_sma_models(fasts, slows), n_jobs)     # one list of rows per model
+  table = pd.DataFrame([row for rows in results for row in rows])         # flatten into one table
+  ```
+
 - [ ] If a model is already long when a chunk starts, the chunk buys at its second bar and pays the cost. That is what starting the model fresh on that chunk would do. Write this in the docstring
 - [ ] Test: the row of chunk 2 equals `run_backtest` on chunk 2 alone (SMA 20/50 on made-up prices)
 - [ ] Test: changing a price in the last chunk doesn't change the rows of earlier chunks
-- [ ] Stage `rolling_sweep`: for each timeframe in `rolling.data_frequency` and each strategy, save `reports/rolling/sweeps/<sma|rsi>_<tf>.csv` as soon as it finishes. In `main.py`, not in `all`. Add `save_rolling_csv` to `save.py`, like `save_final_csv`
-- [ ] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`
-- [ ] Time 50 models on `15m` before the full run. Rough estimate: about 1.5 times the Case 1 search for the same three timeframes (2,345 days against 1,614), so around 1 hour for SMA and 2 hours for RSI, plus the extra engine calls (22 per model on `15m`). Start it in the evening
+- [ ] Stage `rolling_sweep`: for each timeframe in `rolling.data_frequency` and each strategy, save `reports/rolling/sweeps/<sma|rsi>_<tf>.csv` as soon as it finishes. In `main.py`, not in `all`. Add `save_rolling_csv` to `save.py`, written like the `save_sweep` that Step 15 deletes
+- [ ] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`, with `n_jobs` 1 and 18: the two tables must be equal
+- [ ] Time 200 models on `15m` before the full run. On one core it would take about 1.5 times the Case 1 search for the same three timeframes (2,345 days against 1,614): around 1 hour for SMA and 2 hours for RSI, plus the extra engine calls (22 per model on `15m`). Divide by the speed-up measured in Step 14
 - [ ] Full run. Table sizes: SMA `15m` 14,751 × 22 = 324,522 rows, RSI `15m` 27,869 × 22 = 613,118 rows
 
-### Step 17: Choose on IS, filter on OOS (`rolling.py`, `stages/rolling_choose.py`)
+### Step 19: Choose on IS, filter on OOS (`rolling.py`, `stages/rolling_choose.py`)
 - [ ] `choose_round(table, params, window, min_round_trips, oos_min_sharpe, round_)`, built from Case 1 functions:
 
   ```python
@@ -603,7 +678,7 @@ One search per timeframe, not one per round. Each model's signal is computed onc
 - [ ] Chart (`plotting/rolling.py`): the chosen parameters against round, for example `fast` and `slow` for SMA. This shows whether the cluster moves, which is my mentor's claim
 - [ ] **Commit** the choices before the live run, for the same reason as Step 11
 
-### Step 18: Trade the live chunks and join them (`rolling.py`, `stages/rolling_live.py`)
+### Step 20: Trade the live chunks and join them (`rolling.py`, `stages/rolling_live.py`)
 - [ ] For each round: if `passed`, run the chosen model's signal (computed on the full history) on the live chunk alone. If not, stay in cash: position 0 and return 0 on every bar
 - [ ] `close_out(result, cost_rate)`: if the last position is 1, subtract `cost_rate` from the last bar's `net`
 - [ ] `join_live(results)`: `pd.concat` the live chunks in order, then recompute `equity_gross` and `equity_net` as `(1 + returns).cumprod()` over the whole joined series
@@ -613,7 +688,7 @@ One search per timeframe, not one per round. Each model's signal is computed onc
 - [ ] Chart: live equity against Buy & Hold with drawdown below, a vertical line at each chunk boundary, and cash chunks shaded
 - [ ] Run **once**. Report all 6 walk-forwards
 
-### Step 19: Results and analysis
+### Step 21: Results and analysis
 
 Fill in this table, one row per walk-forward:
 
@@ -631,13 +706,13 @@ Case 1 on 2023-2024, for comparison: SMA chosen 1.70, RSI chosen 1.81, Buy & Hol
 - [ ] Fill in the table and write it in the log
 - [ ] The analysis answers these questions:
   - Does rolling beat Buy & Hold on the same dates? Does it beat Case 1 on 2023-2024?
-  - Does the chosen cluster move from round to round, or jump around at random? (Step 17 chart)
+  - Does the chosen cluster move from round to round, or jump around at random? (Step 19 chart)
   - For each round, how does the chosen model's Sharpe fall from IS to OOS to live? That drop is the overfitting bias measured directly
   - How often does the OOS filter send the strategy to cash? Would the rejected models have lost in their live chunk? (Analysis only: the rule is not changed afterwards)
   - Many short chunks (`15m`) or few long ones (`1h`): which works better, and is it the chunk length or the timeframe?
   - How much do the switches between models cost, compared with Case 1?
 
-### Step 20: Write-up and hand-in of Case 2
+### Step 22: Write-up and hand-in of Case 2
 - [ ] `notebooks/03_rolling.ipynb`: the idea and the chunk diagram, the rules, the choices per round, live equity, the results table, analysis and limitations. Runs with *Restart Kernel and Run All*
 - [ ] README: the `rolling_sweep`, `rolling_choose` and `rolling_live` stages and the Case 2 table
 - [ ] `reports/report.tex`: replace "next phase" with the Case 2 method and result
