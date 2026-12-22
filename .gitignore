@@ -19,6 +19,7 @@ data/*
 
 # Report file
 !reports/**/*.csv
+reports/results/
 
 # Editor / OS
 .vscode/
