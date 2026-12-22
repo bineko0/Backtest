@@ -29,17 +29,18 @@ Also due: a before/after lookahead example, a documented repo, and daily logs.
 
 | Model | Net Sharpe, train | Net Sharpe, test | Cum. return, gross | Cum. return, net | Max DD, net | Round trips | Time invested |
 |---|---|---|---|---|---|---|---|
-| SMA, chosen | | | | | | | |
-| SMA 20/50 | | | | | | | |
-| SMA 34/89 | | | | | | | |
-| SMA 50/200 | | | | | | | |
-| RSI, chosen | | | | | | | |
-| RSI 14/30/70 | | | | | | | |
-| Buy & Hold | | | | | | | |
+| SMA, chosen (14/190, `4h`) | 1.21 | 1.70 | 246% | 224% | -30.8% | 21 | 62% |
+| SMA 20/50 (`4h`) | 0.47 | 1.38 | 173% | 138% | -25.2% | 46 | 56% |
+| RSI, chosen (21/38/83, `15m`) | 0.53 | 1.81 | 370% | 341% | -24.8% | 22 | 97% |
+| RSI 14/30/70 (`15m`) | -0.60 | -0.19 | 62% | -18% | -37.5% | 226 | 47% |
+| Buy & Hold (`4h`) | 0.61 | **2.02** | 466% | 465% | -26.2% | 1 | 100% |
 
-Every column after the first Sharpe is measured on test. The main number is **net Sharpe on test, compared with Buy & Hold**. The other columns explain it.
+Every column after the first Sharpe is measured on test. The main number is **net Sharpe on test, compared with Buy & Hold**. The other columns explain it. Run once on 22 Dec 2026 with `python main.py final`.
 
-The three classic SMA pairs come from my mentor: some traders don't look for the best parameters, they use pairs that have held up in many market conditions. They are not chosen from our data, so they show whether the search was worth doing.
+- Both chosen models lose to Buy & Hold on test (net Sharpe 1.70 and 1.81 against 2.02), but both beat their classic parameters (1.38 and -0.19).
+- 2023-2024 was a strong rising market (Buy & Hold +465%). A long-or-flat strategy only gains on Buy & Hold by being out during falls, so time out of the market mostly cost return here.
+
+The classic pairs are the standard defaults: SMA 20/50 and RSI 14/30/70. My mentor suggested SMA 20/50, 34/89 and 50/200, pairs some traders use because they have held up in many market conditions. I kept only 20/50, the default used everywhere else in this project, decided before the test run. The classic pairs are not chosen from our data, so they show whether the search was worth doing.
 
 ## 2. Default setup and parameters to test
 
@@ -165,7 +166,7 @@ src/
     sweep.py         (Step 9) both searches, train only -> reports/sweeps/
     heatmap.py       (Step 10) one heatmap per sweep table -> reports/figures/
     choose.py        (Step 11) score, choose and mark one SMA and one RSI model -> reports/sweeps/, reports/figures/
-    final.py         (Step 12) chosen and classic models, test only -> reports/summary/
+    final.py         (Step 12) chosen and classic models: net Sharpe on train, everything else on test -> reports/summary/, reports/figures/
 tests/               one test file per module
 notebooks/           (Step 13) 01_sma.ipynb, 02_rsi.ipynb
 reports/
@@ -402,13 +403,16 @@ Values the engine gives now:
   One NaN makes the whole window NaN, which is rule 3. The same code works for RSI's three parameters. `scores[0, 0]` belongs to the model in the **middle** of the first window, `matrix[5, 10]`, not to `matrix[0, 0]`.
 - [x] Test it on a small matrix worked out by hand, including one window with a NaN
 - [x] Apply the selection rule and mark each chosen model and its window on the heatmap
-- [ ] Write both choices in the log with score, average and std, then **commit**. The commit time proves the choice came before the test run (log done; the choose work is not committed yet)
+- [x] Write both choices in the log with score, average and std, then **commit**. The commit time proves the choice came before the test run
 
 ### Step 12: Final result, Case 1
-- [ ] Add a `final` block to `setting.yaml` with every model in the final result table. The classic parameters use the `data_frequency` of the chosen model of the same strategy
-- [ ] `stages/final.py` runs them **once** on the test period and saves `reports/summary/final_case1.csv`. Like `sweep`, it stays out of `all`
-- [ ] Equity and drawdown chart on test for each chosen model
-- [ ] Fill in the final result table in section 1. Git ignores the `.csv`, so this is the copy that is kept
+- [x] Add a `final` block to `setting.yaml` with every model in the final result table (5 models). The classic parameters use the `data_frequency` of the chosen model of the same strategy
+- [x] Test: the `final` block matches `chosen_sma.csv` and `chosen_rsi.csv`, and the classic models use the chosen model's timeframe
+- [x] `stages/final.py` has only `run(cfg)` and calls existing functions, no new ones. It computes each signal on the full history, then runs train (for net Sharpe) and test, and saves `reports/summary/final_case1_summary.csv`. Like `sweep`, it is in `main.py` but stays out of `all`
+- [x] Run **once** on test. The planned practice run with test dates inside train was skipped; instead, the train Sharpe column was checked against the sweep tables and matches (1.21, 0.47, 0.53, -0.60)
+- [x] Equity and drawdown chart on test for each chosen model: `final_sma_4h_test_equity.png`, `final_rsi_15m_test_equity.png`
+- [x] Fill in the final result table in section 1. Git ignores the `.csv`, so this is the copy that is kept
+- [ ] Write the final result in the log, then **commit**
 
 ### Step 13: Notebooks (`01_sma.ipynb`, `02_rsi.ipynb`)
 Import from `src/` and don't copy engine code. Both use this outline:

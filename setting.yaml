@@ -8,13 +8,14 @@ data:                         # → load_prices(**cfg["data"])
 periods:                      # signals are computed on full data, then cut to one of these
   train: ["2018-08-01", "2022-12-31"]
   test:  ["2023-01-01", "2024-12-31"]
+
 run_period: train             
 
 plot:
   window: "2020"              # which candles to draw
   show: false                 # false = save PNG only
 
-strategy: rsi                 # which one plot/backtest use: sma | rsi | buy_and_hold
+strategy: sma                 # which one plot/backtest use: sma | rsi | buy_and_hold
 
 sma:                          # → SMACrossover(**cfg["sma"])
   fast: 14
@@ -46,3 +47,10 @@ sweep:                        # each range: [first, last, step], last included
     buy_below: [10, 40, 1]
     sell_above: [60, 90, 1]
     window: [2, 2, 2]         # steps each way: period, buy_below, sell_above
+
+final:                        # Case 1: every row of the final result table, run once on test
+  - {label: "SMA, chosen",  strategy: sma, data_frequency: 4h,  fast: 14, slow: 190}
+  - {label: "SMA 20/50",    strategy: sma, data_frequency: 4h,  fast: 20, slow: 50}
+  - {label: "RSI, chosen",  strategy: rsi, data_frequency: 15m, period: 21, buy_below: 38, sell_above: 83}
+  - {label: "RSI 14/30/70", strategy: rsi, data_frequency: 15m, period: 14, buy_below: 30, sell_above: 70}
+  - {label: "Buy & Hold",   strategy: buy_and_hold, data_frequency: 4h}

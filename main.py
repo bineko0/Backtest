@@ -8,6 +8,7 @@
     python main.py sweep
     python main.py heatmap
     python main.py choose
+    python main.py final
 """
 
 import argparse
@@ -17,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent/"src"))      #put src/ first in search list
 
 from config import load_config
-from stages import data, backtest, plot, sweep, heatmap, choose
+from stages import data, backtest, plot, sweep, heatmap, choose, final
 
 STAGES = {
     "data": data.run,
@@ -26,6 +27,7 @@ STAGES = {
     "sweep": sweep.run,
     "heatmap": heatmap.run,
     "choose": choose.run,
+    "final": final.run,
 }
 ALL = ["data", "backtest", "plot"]
 def main():
