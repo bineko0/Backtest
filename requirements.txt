@@ -13,6 +13,9 @@ binance-historical-data>=0.1.14
 # Plots
 matplotlib>=3.9
 
+# Clustering (k-means)
+scikit-learn>=1.5
+
 # Tests for strategy and backtest code
 pytest>=8.3
 

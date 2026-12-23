@@ -1,9 +1,9 @@
 data:                         # → load_prices(**cfg["data"])
   ticker: BTCUSDT
   market_type: spot
-  date_start: "2018-01-01"    # always load the full history (warm-up included)
+  date_start: "2018-08-01"    # always load the full history (warm-up included)
   date_end: "2024-12-31"
-  data_frequency: 1h
+  data_frequency: 15m
 
 periods:                      # signals are computed on full data, then cut to one of these
   train: ["2018-08-01", "2022-12-31"]
@@ -39,12 +39,10 @@ sweep:                        # each range: [first, last, step], last included
   sma:
     fast: [2, 100, 1]
     slow: [3, 200, 1]
-    window: [5, 10]           # steps each way: fast, slow
   rsi:
     period: [2, 30, 1]
     buy_below: [10, 40, 1]
     sell_above: [60, 90, 1]
-    window: [2, 2, 2]         # steps each way: period, buy_below, sell_above
 
 rolling:                      # Case 2: walk-forward, chunks counted back from the last candle
   period: ["2018-08-01", "2024-12-31"]

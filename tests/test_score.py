@@ -2,57 +2,31 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from config import load_config
-from score import cluster_scores, score_models
-from sweep import drop_rare_models, expand_range
+from score import scale_params, prediction_strength, choose_k
+
+def test_scale_params_first_is_0_middle_is_half_last_is_1():
+    ranges = {"fast": [2, 100, 1], "slow": [10, 20, 1]}
+    rows = pd.DataFrame({"fast": [2, 51, 100], "slow": [10, 15, 20], "sharpe_net": [1.0, 2.0, 3.0]})        # Row 1 = (2,10,1.0)     Row 2 = (51,15, 2.0)     Row 3 = (100,20, 3.0)
+    points = scale_params(rows, ranges)                             
+    assert points.shape == (3, 2)                                   # sharpe_net is not a feature
+    assert points.tolist() == [[0, 0], [0.5, 0.5], [1, 1]]
 
 
-SHARPES = [[0.8, 0.8, 0.8, 0.0, 1.5],
-           [0.9, 0.9, 0.9, 2.7, 1.5],
-           [1.0, 1.0, 1.0, 0.0, 1.5]]       # cell 4/14 becomes NaN in the tests
+def make_blobs(centres, n=30, spread=0.01, seed=0):
+    """n points scattered tightly around each centre, in scaled (0-1) units"""
+    rng = np.random.default_rng(seed)
+    return np.vstack([np.array(c) + rng.normal(0, spread, size=(n, len(c))) for c in centres])
 
 
-def make_hand_table():
-    rows = [{"fast": fast, "slow": slow, "round_trips": 100, "sharpe_net": SHARPES[i][j]}
-            for i, fast in enumerate([2, 3, 4]) 
-            for j, slow in enumerate([10, 11, 12, 13, 14])]
-    table = pd.DataFrame(rows)
-    table.loc[(table["fast"] == 4) & (table["slow"] == 14), "round_trips"] = 2          # change one cell
-    return drop_rare_models(table, 15)                                                  # drop one cell
+def test_prediction_strength_is_1_for_true_k_and_low_when_blobs_are_cut():
+    points = make_blobs([(0.1, 0.1), (0.5, 0.9), (0.9, 0.2)])     # 3 blobs, 30 points each
+    assert prediction_strength(points, 3, n_splits=5) == pytest.approx(1.0)
+    assert prediction_strength(points, 6, n_splits=5) < 0.8      # each blob cut in two, differently in X and Y
 
 
-def test_cluster_scores_matches_hand_example():
-    matrix = np.array(SHARPES)
-    matrix[2, 4] = np.nan                                   # assign NaN value
-    average, std = cluster_scores(matrix, [1, 1])           # radius 1 - 1  
-    assert average.shape == (3, 5)                          # same shape as original matrix
-    assert average[1, 1:4] == pytest.approx([0.9, 0.9, np.nan], nan_ok=True)
-    assert std[1, 1:4] == pytest.approx([0.0816, 0.7379, np.nan], abs=1e-4, nan_ok=True)
-    assert np.isnan(average).sum() == 13                    # 15 models, only 2 have a full window
-
-
-def test_score_belongs_to_the_middle_model():
-    scored = score_models(make_hand_table(), ["fast", "slow"], [1, 1])
-    assert len(scored) == 15                                # no row is lost
-    kept = scored.dropna(subset="score")
-    assert kept[["fast", "slow"]].values.tolist() == [[3, 11], [3, 12]]         # only 2 remains
-    assert kept["score"].tolist() == pytest.approx([0.8184, 0.1621], abs=1e-4)  # check score
-
-
-def test_score_models_works_with_three_parameters():
-    rows = [{"period": p, "buy_below": b, "sell_above": s, "sharpe_net": p / 10}
-            for p in [4, 5, 6] 
-            for b in [29, 30, 31] 
-            for s in [69, 70, 71]]
-    kept = score_models(pd.DataFrame(rows), ["period", "buy_below", "sell_above"], [1, 1, 1]).dropna()      # radius 1 - 1 - 1
-    assert kept[["period", "buy_below", "sell_above"]].values.tolist() == [[5, 30, 70]]                     # only 1 cell suitable
-    assert kept["score"].tolist() == pytest.approx([0.4184], abs=1e-4)      # 0.5 - 0.0816
-
-
-def test_full_sma_matrix_has_11036_full_windows():
-    sma = load_config()["sweep"]["sma"]
-    rows = [{"fast": fast, "slow": slow, "sharpe_net": 1.0}
-            for fast in expand_range(*sma["fast"]) 
-            for slow in expand_range(*sma["slow"]) if fast < slow]
-    scored = score_models(pd.DataFrame(rows), ["fast", "slow"], sma["window"])
-    assert scored["score"].count() == 11036                 # the number in PLAN.md
+def test_choose_k_finds_the_number_of_blobs_or_none():
+    three = make_blobs([(0.1, 0.1), (0.5, 0.9), (0.9, 0.2)])
+    two = make_blobs([(0.1, 0.1), (0.9, 0.9)])
+    assert choose_k(three, [2, 6], threshold=0.8, n_splits=5) == 3
+    assert choose_k(two, [2, 6], threshold=0.8, n_splits=5) == 2
+    assert choose_k(three, [2, 6], threshold=1.01, n_splits=5) is None     # nothing can reach 1.01
