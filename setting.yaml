@@ -35,7 +35,7 @@ engine:
   shift: 1                    # 0 only for the lookahead demo
 
 sweep:                        # each range: [first, last, step], last included
-  n_jobs: 18                  # processes: 20 logical cores - 2, so PC not overload
+  n_jobs: 12                  # processes: < 20 logical cores, so PC not overload
   sma:
     fast: [2, 100, 1]
     slow: [3, 200, 1]

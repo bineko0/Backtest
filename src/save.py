@@ -57,3 +57,11 @@ def finish_figure(fig, cfg, name, folder=REPORTS_DIR, dates=True):
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)                                              # free memory, since nothing will show it
     print("Saved", path)
+
+def save_rolling_csv(table, name, folder = REPORTS_DIR):
+    """Save one Case 2 search table: one row per (model, chunk)"""
+    sweep_dir = folder/"rolling"/"sweeps"
+    sweep_dir.mkdir(parents=True, exist_ok=True)
+    path = sweep_dir/f"{name}.csv"
+    table.to_csv(path, index=False)
+    return path

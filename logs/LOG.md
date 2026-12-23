@@ -146,3 +146,11 @@ Pick the best model on the train period, then run it once on the test period.
 **Ongoing (Case 2: Rolling Update)**
 1. **Sweep** ([sweep.py](../src/sweep.py)): moved the sweep code here and made it run on several CPU cores.
 2. **Cleanup:** removed the files that only Case 1 needed.
+
+
+# Day 7:
+Setup for IS
+1. Make chunks with size 10000
+=> 15m, 30m, 1h: 22 chunks, 11 chunks, 5 chunks
+2. Run on chunk: each model (strategy  + params) run on all chunk
+3. Run all models on all chunks => rolling_sweep

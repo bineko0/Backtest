@@ -41,6 +41,6 @@ def run_parallel(job, models, n_jobs):                              # 18 graders
     
     if n_jobs == 1:                                                 # 1 grader => run 1 core
         return [job(model) for model in models]                     
-    chunksize = max(1, len(models) // (n_jobs*4))                   # stack of 204 papers => 72 stacks
+    chunksize = max(1, len(models) // (n_jobs*4))                   # stack of 204 papers => 72 stacks. once a grade finish, pick new stack
     with ProcessPoolExecutor(max_workers=n_jobs) as pool:           # pool = set of 18 graders
         return list(pool.map(job, models, chunksize=chunksize))     # wait then combine to original list

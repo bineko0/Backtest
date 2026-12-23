@@ -672,7 +672,7 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
 
 One search per timeframe, not one per round. Each model's signal is computed once on the full history, then the engine runs on each chunk on its own. The rounds then choose from this table, and rerun only the 5 models of each set (Step 19 needs their bar-by-bar returns for the correlations).
 
-- [ ] `run_model_chunks(strategy, prices, chunks, cost_rate, n_blocks)`, one row per chunk. It is `run_model` from Case 1 with a loop over chunks, plus the net Sharpe of each time block of the chunk (`sharpe_net_b1` ... `sharpe_net_b4`) for stability in time:
+- [x] `run_model_chunks(strategy, prices, chunks, cost_rate, n_blocks)`, one row per chunk. It is `run_model` from Case 1 with a loop over chunks, plus the net Sharpe of each time block of the chunk (`sharpe_net_b1` ... `sharpe_net_b4`) for stability in time:
 
   ```python
   def run_model_chunks(strategy, prices, chunks, cost_rate, n_blocks):
@@ -690,7 +690,7 @@ One search per timeframe, not one per round. Each model's signal is computed onc
 
   `np.array_split` cuts the day numbers 0, 1, 2, ... into `n_blocks` runs in time order, as equal as possible. The blocks are slices of one run of the chunk, not separate runs, so a position held across a block edge is not sold there.
 
-- [ ] Run it on many cores with Step 14's functions, so one function serves both strategies:
+- [x] Run it on many cores with Step 14's functions, so one function serves both strategies:
 
   ```python
   job = partial(run_model_chunks, prices=prices, chunks=chunks, cost_rate=cost_rate, n_blocks=n_blocks)
@@ -698,13 +698,20 @@ One search per timeframe, not one per round. Each model's signal is computed onc
   table = pd.DataFrame([row for rows in results for row in rows])         # flatten into one table
   ```
 
-- [ ] If a model is already long when a chunk starts, the chunk buys at its second bar and pays the cost. That is what starting the model fresh on that chunk would do. Write this in the docstring
-- [ ] Test: the row of chunk 2 equals `run_backtest` on chunk 2 alone (SMA 20/50 on made-up prices)
-- [ ] Test: with `n_blocks` 4, each row has `sharpe_net_b1` to `sharpe_net_b4`; on made-up prices that rise only in the first quarter of the chunk, a model that is long all chunk has a positive `sharpe_net_b1` and NaN (flat price, no risk) in the other blocks
-- [ ] Test: changing a price in the last chunk doesn't change the rows of earlier chunks
-- [ ] Stage `rolling_sweep`: for each timeframe in `rolling.data_frequency` and each strategy, save `reports/rolling/sweeps/<sma|rsi>_<tf>.csv` as soon as it finishes. In `main.py`, not in `all`. Add `save_rolling_csv` to `save.py`, written like the `save_sweep` that Step 15 deletes
-- [ ] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`, with `n_jobs` 1 and 18: the two tables must be equal
-- [ ] Time 200 models on `15m` before the full run. On one core it would take about 1.5 times the Case 1 search for the same three timeframes (2,345 days against 1,614): around 1 hour for SMA and 2 hours for RSI, plus the extra engine calls (22 per model on `15m`). Divide by the speed-up measured in Step 14
+- [x] If a model is already long when a chunk starts, the chunk buys at its second bar and pays the cost. That is what starting the model fresh on that chunk would do. Write this in the docstring
+- [x] Test: the row of chunk 2 equals `run_backtest` on chunk 2 alone (SMA 20/50 on made-up prices)
+- [x] Test: with `n_blocks` 4, each row has `sharpe_net_b1` to `sharpe_net_b4`; on made-up prices that rise only in the first quarter of the chunk, a model that is long all chunk has a positive `sharpe_net_b1` and NaN (flat price, no risk) in the other blocks
+- [x] Test: changing a price in the last chunk doesn't change the rows of earlier chunks
+- [x] Stage `rolling_sweep`: for each timeframe in `rolling.data_frequency` and each strategy, save `reports/rolling/sweeps/<sma|rsi>_<tf>.csv` as soon as it finishes. In `main.py`, not in `all`. Add `save_rolling_csv` to `save.py`, written like the `save_sweep` that Step 15 deletes
+- [x] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`, with `n_jobs` 1 and 18: the two tables must be equal
+- [x] Time 200 models on `15m` before the full run. On one core it would take about 1.5 times the Case 1 search for the same three timeframes (2,345 days against 1,614): around 1 hour for SMA and 2 hours for RSI, plus the extra engine calls (22 per model on `15m`). Divide by the speed-up measured in Step 14
+  | Table | 200 models (n_jobs 18) | Estimate for the full matrix |
+  |---|---|---|
+  | SMA `15m` | 15s | 15s × 14,751 / 200 ≈ 18 min |
+  | RSI `15m` | 31s | 31s × 27,869 / 200 ≈ 72 min |
+  | `30m` (half the bars of `15m`) | | (18 + 72) / 2 ≈ 45 min |
+  | `1h` (a quarter) | | (18 + 72) / 4 ≈ 23 min |
+  | All 6 tables | | ≈ 2.5 hours |
 - [ ] Full run. Table sizes: SMA `15m` 14,751 × 22 = 324,522 rows, RSI `15m` 27,869 × 22 = 613,118 rows
 
 ### Step 19: Choose a set on IS, check for decay on OOS (`score.py`, `rolling.py`, `stages/rolling_choose.py`)
