@@ -578,17 +578,17 @@ The final result is the live chunks joined into one equity curve, against Buy & 
 
 One rule stays: **a chunk is never traded with parameters chosen or filtered on that same chunk.** That would be lookahead. The OOS chunk is used for the decision, so it is no longer clean. That is why the result comes only from the third chunk.
 
-What 10,000 candles means from 2018-08-01 to 2024-12-31 (2,345 days), with chunks counted back from the last candle of 2024. These are estimates from the calendar; Step 17 replaces them with the real dates:
+The real counts and dates, printed in Step 17 (23 Dec). Live from = start of chunk 3:
 
-| Timeframe | Candles | One chunk | Chunks | Rounds = live chunks | Live from |
-|---|---|---|---|---|---|
-| `15m` | ~225,000 | ~104 days | 22 | 20 | ~Apr 2019 |
-| `30m` | ~112,600 | ~208 days | 11 | 9 | ~Nov 2019 |
-| `1h` | ~56,300 | ~417 days | 5 | 3 | ~Jul 2021 |
-| `4h` | ~14,100 | ~4.6 years | 1 | 0 | not possible |
-| `1d` | ~2,345 | ~27 years | 0 | 0 | not possible |
+| Timeframe | Candles | One chunk | Chunks | Unused at start | Rounds = live chunks | Live from |
+|---|---|---|---|---|---|---|
+| `15m` | 225,120 | ~104 days | 22 | 5,120 | 20 | 2019-04-19 16:00 |
+| `30m` | 112,560 | ~208 days | 11 | 2,560 | 9 | 2019-11-14 00:00 |
+| `1h` | 56,280 | ~417 days | 5 | 6,280 | 3 | 2021-07-31 00:00 |
+| `4h` | 14,070 | ~4.6 years | 1 | | 0 | not possible |
+| `1d` | 2,345 | ~27 years | 0 | | 0 | not possible |
 
-Chunks don't line up across timeframes, so each timeframe runs its own walk-forward. Case 1 chooses across all 5 timeframes; Case 2 doesn't. With 2 strategies and 3 timeframes, that is **6 walk-forwards**.
+Chunk edges line up (a `30m` chunk is two `15m` chunks, a `1h` chunk four), but each timeframe has a different number of rounds, so each runs its own walk-forward.
 
 ### Rules, fixed before the first run
 
@@ -621,7 +621,7 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
 
 ### Step 16: Write the rules down
 - [ ] Send my mentor the questions in section 7 (the * rules above)
-- [ ] Add a `rolling` block to `setting.yaml`:
+- [x] Add a `rolling` block to `setting.yaml`:
 
   ```yaml
   rolling:                      # Case 2: walk-forward, chunks counted back from the last candle
@@ -643,11 +643,11 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
   ```
 
   The matrices (`fast`, `slow`, `period`, ...) are read from the `sweep` block, so they are not repeated here. Their first and last values also scale the parameters for k-means.
-- [ ] Test: the `rolling` block loads, every timeframe in `data_frequency` has a `min_round_trips`, `n_models` is between 5 and 10, `min_cluster_size` is at least `n_models`, `k_range` starts at 2 or more, `ps_threshold` is between 0 and 1, and `n_blocks` is at least 2
-- [ ] **Commit** before any Case 2 run. The commit time proves the rules came first
+- [x] Test: the `rolling` block loads, every timeframe in `data_frequency` has a `min_round_trips`, `n_models` is between 5 and 10, `min_cluster_size` is at least `n_models`, `k_range` starts at 2 or more, `ps_threshold` is between 0 and 1, and `n_blocks` is at least 2
+- [x] **Commit** before any Case 2 run. The commit time proves the rules came first
 
 ### Step 17: Chunks and rounds (`rolling.py`)
-- [ ] `make_chunks(index, size)`: the (first time, last time) of each full chunk, oldest first, counted back from the last bar:
+- [x] `make_chunks(index, size)`: the (first time, last time) of each full chunk, oldest first, counted back from the last bar:
 
   ```python
   def make_chunks(index, size):
@@ -657,16 +657,16 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
   ```
 
   `index` is the price index already cut to `rolling.period`. Chunks count rows, not days, so a filled gap still counts as one candle.
-- [ ] `make_rounds(n_chunks)`: one dict per round, with chunk numbers counted from 1:
+- [x] `make_rounds(n_chunks)`: one dict per round, with chunk numbers counted from 1:
 
   ```python
   def make_rounds(n_chunks):
       return [{"round": k, "is": k, "oos": k + 1, "live": k + 2} for k in range(1, n_chunks - 1)]
   ```
 
-- [ ] Test with a hand example: 25 bars and `size` 10 give 2 chunks, bars 5-14 and 15-24, bars 0-4 unused, and 0 rounds. 35 bars give 3 chunks and 1 round
-- [ ] Test: every chunk has exactly `size` bars, chunks don't overlap, and the last chunk ends on the last bar
-- [ ] Print the chunks of `15m`, `30m` and `1h` and replace the estimates in the table above with the real dates and counts
+- [x] Test with a hand example: 25 bars and `size` 10 give 2 chunks, bars 5-14 and 15-24, bars 0-4 unused, and 0 rounds. 35 bars give 3 chunks and 1 round
+- [x] Test: every chunk has exactly `size` bars, chunks don't overlap, and the last chunk ends on the last bar
+- [x] Print the chunks of `15m`, `30m` and `1h` and replace the estimates in the table above with the real dates and counts
 
 ### Step 18: Every model on every chunk (`rolling.py`, `stages/rolling_sweep.py`)
 
