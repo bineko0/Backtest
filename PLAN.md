@@ -160,7 +160,7 @@ src/
   metrics.py         cumulative return, Sharpe, drawdown, one summary row per run
   save.py            file names, read and write everything in reports/
   sweep.py           make the SMA and RSI models, run them on many cores (Step 14), drop rare models
-  score.py           (Step 19) k-means: scale the parameters, choose the stable cluster, pick the set, correlation weights
+  score.py           (Step 19) k-means: scale the parameters, choose k (prediction strength), choose the stable cluster, pick the set, correlation weights
                      (Case 1's window score is deleted in Step 19)
   rolling.py         (Steps 17-20) chunks, rounds, every model on every chunk, choose per round, join live chunks
   plotting/
@@ -543,6 +543,20 @@ Case 1 stays complete on `main` and on `Finish-Choose-Once`, so nothing is lost:
 
 Case 1 chose one model on 2018-2022 and kept it for 2023-2024. My mentor's point: when the market changes, the good cluster moves, so the parameters should move with it. Case 2 tests that by choosing again and again, each time on recent data only. The method is rolling optimization (walk-forward).
 
+**The goal of each choice, from my mentor (22 Dec): not the parameters with the best metric, but the most stable area.** Their method has two steps, in this order:
+
+1. **Choose** the most stable cluster (they usually use k-means; other methods are fine to try).
+2. **Weight** the 5-10 parameter sets taken from it by the correlations of the strategies in the cluster. Correlation is used only to weight, not to choose the cluster.
+
+My mentor didn't define "stable", so this is my default (*): stability is the first criterion and a high Sharpe comes second, and a cluster must be stable in two ways:
+
+| Stable in | Meaning | How it is checked on IS |
+|---|---|---|
+| **Space** | The good models form a real area of the matrix, and they are all similarly good: if 20/50 is good, 18/47 and 23/55 are too | k is chosen so that the clusters are real areas (prediction strength). Inside a cluster, the spread of net Sharpe across its models must be small |
+| **Time** | The area is good all through IS, not in one lucky stretch | The IS chunk is cut into 4 time blocks. The cluster's average net Sharpe must be above 0 in every block, and the spread across the blocks must be small |
+
+Time is then checked a second time across chunks: the OOS filter drops a set whose Sharpe decays from IS to OOS.
+
 Split the data of one timeframe into chunks of **10,000 candles**. Each round uses three chunks in a row:
 
 ```
@@ -553,7 +567,7 @@ round 3:               [ IS ][ OOS ][LIVE]
 result:                [ L3 ][ L4 ][ L5 ]   joined into one equity curve
 ```
 
-1. **IS (in-sample):** find the most stable cluster of the matrix with **k-means clustering**. Take **5 models** from it, not one, and weight them by how correlated they are on IS. These models with their weights are the round's **set**.
+1. **IS (in-sample):** find the most stable cluster of the matrix, in space and in time, with **k-means clustering**. Take **5 models** from it, not one, and weight them by how correlated they are on IS. These models with their weights are the round's **set**.
 2. **OOS (out-of-sample):** a filter. The set must still make money on data it was not chosen from, **and its Sharpe must not decay** too much from IS.
 3. **Live:** trade the set that passed, with nothing changed. **Only live results count.**
 4. Move forward one chunk and repeat. Each round is independent: it doesn't use anything chosen in an earlier round.
@@ -588,11 +602,14 @@ These are my defaults. The ones marked * wait for my mentor's answer (section 7)
 | Matrices | The same as Case 1 (`sweep` block). Case 1's window is not used: k-means finds the cluster | Only the period changes, so the two cases can be compared |
 | `min_round_trips` per chunk * | `15m`: 3, `30m`: 3, `1h`: 4 | Case 1's 15 scaled to a chunk (15 × chunk days / 1,614 train days = 1, 2, 4), with a floor of 3 so a Sharpe never rests on one or two trades |
 | Models k-means sees * | The top 10% of the IS chunk by net Sharpe, after dropping rare models | A cluster of good models is what we look for. Bad models only add clusters we would never choose |
-| Where k-means puts them * | Each parameter scaled to 0-1 by its range in the `sweep` block (`fast`: (fast − 2) / 98), then k-means with **k = 8** on the scaled parameters. Net Sharpe is not a feature. `random_state=0` | Clusters are areas of the matrix. Without scaling, `slow` (range 197) spreads twice as far as `fast` (range 98), so k-means would cut the matrix mostly along `slow`. The same scale in every round. k-means starts from random centres, so a fixed seed gives the same clusters every run |
-| The stable cluster * | Skip clusters with fewer than 25 models. Score each cluster: average − std of its models' net Sharpe. The highest score wins | A stable cluster is big, good and even. The same "average − std" idea as Case 1, now per cluster |
-| No cluster big enough | No set: stay in cash for that live chunk | Like rule 3 of Case 1: no stable area, no trade |
+| Where k-means puts them * | Each parameter scaled to 0-1 by its range in the `sweep` block (`fast`: (fast − 2) / 98), then k-means on the scaled parameters with the k of the next row. Net Sharpe is not a feature. `n_init=10`, `random_state=0` | Clusters are areas of the matrix. Without scaling, `slow` (range 197) spreads twice as far as `fast` (range 98), so k-means would cut the matrix mostly along `slow`. The same scale in every round. k-means starts from random centres, so a fixed seed gives the same clusters every run |
+| How many clusters (k) * | Chosen again each round, on IS only, by **prediction strength**. Split the models at random into halves X and Y. Cluster each half with k. Group Y's models by X's centres, and check whether models that are together in Y's own clusters are also together under X's centres. Prediction strength = that share, for Y's worst cluster, averaged over 5 random splits. Try k = 2, 3, ... 12; the **largest k with prediction strength ≥ 0.8** wins | Stable in space: if an area is real, clustering half of the models finds it too. Too large a k cuts a real area in two, at a different place in each half, so the halves disagree. The largest k that still agrees gives the most detail that is still real. k = 1 always agrees, so it is not tried. 0.8 is the rule of thumb of Tibshirani & Walther (2005). Fixed seed, so the same k every run |
+| No k reaches 0.8 | No set: stay in cash for that live chunk | The good models are scattered, not in areas: no stable cluster, no trade |
+| Stable in time * | Cut the IS chunk into **4 blocks** of equal length (about 26 days each on `15m`). For each model, net Sharpe in each block, from the same chunk run. A model with no position in a block counts as 0 there. The cluster's block Sharpe = the average over its models | Stable in time: a cluster that made all its money in one block was lucky in that stretch. Averaging over the cluster's models (at least 25) makes a block's number much less noisy than one model's |
+| The stable cluster * | A cluster can be chosen only if it has at least 25 models **and** its block Sharpe is above 0 in all 4 blocks. Score each one left: **average − std across its models − std across the 4 blocks**, all of net Sharpe. The highest score wins | Stability first: a cluster that is too small or loses money in any block is out, however high its Sharpe. Then the same "average − std" idea as Case 1, now with one std for space and one for time |
+| No stable cluster | No set: stay in cash for that live chunk | Like rule 3 of Case 1: no stable area, no trade |
 | Models in the set * | 5 models spread over the cluster: k-means again inside the chosen cluster with k = 5, and the model nearest each centre | My mentor takes 5-10. 5 is the low end. Spread over the area, so they are not 5 copies of one model and the correlation weights have something to do. Not the 5 best Sharpes: that would be choosing by best metric again |
-| Weights * | Correlation of the 5 models' IS daily net returns. `weight ∝ 1 / average correlation with the other 4` (floor 0.1), then scaled to sum to 1 | A model that moves less like the others adds more diversification, so it gets more weight. The floor stops one weight from exploding |
+| Weights * | Correlation of the 5 models' IS daily net returns. `weight ∝ 1 / average correlation with the other 4` (floor 0.1), then scaled to sum to 1. Used only after the cluster is chosen | My mentor weights by the correlations of the strategies in the cluster; the exact formula is mine. A model that moves less like the others adds more diversification, so it gets more weight. The floor stops one weight from exploding |
 | How a set trades | Each model trades its own share of the money (its weight) from the start of the chunk, with no rebalancing. Set equity = Σ weight × model equity | Like 5 separate accounts: no hidden rebalancing costs |
 | OOS filter * | Pass if the set's OOS net Sharpe is > 0 **and** at least 0.5 × its IS net Sharpe. IS net Sharpe ≤ 0, or no trades in OOS (Sharpe NaN), fails | My mentor's decay check. 0.5 is my threshold: IS 3 → OOS 1 fails, IS 2 → OOS 1.2 passes |
 | Set fails the filter * | Stay in cash for that live chunk | Swapping models in after seeing OOS would turn OOS into a second choice |
@@ -613,7 +630,10 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
     data_frequency: [15m, 30m, 1h]
     min_round_trips: {15m: 3, 30m: 3, 1h: 4}
     top_share: 0.10             # k-means sees the top 10% of models by IS net Sharpe
-    n_clusters: 8               # k of the k-means
+    k_range: [2, 12]            # k-means tries k = 2, 3, ... 12 each round
+    ps_threshold: 0.8           # the largest k with prediction strength >= this wins, else cash
+    ps_splits: 5                # random half-splits averaged in the prediction strength
+    n_blocks: 4                 # IS chunk cut into 4 time blocks, for stability in time
     min_cluster_size: 25        # smaller clusters can't be chosen
     n_models: 5                 # models in each round's set, spread over the chosen cluster
     min_avg_corr: 0.1           # floor on the average correlation in the weights
@@ -623,7 +643,7 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
   ```
 
   The matrices (`fast`, `slow`, `period`, ...) are read from the `sweep` block, so they are not repeated here. Their first and last values also scale the parameters for k-means.
-- [ ] Test: the `rolling` block loads, every timeframe in `data_frequency` has a `min_round_trips`, `n_models` is between 5 and 10, and `min_cluster_size` is at least `n_models`
+- [ ] Test: the `rolling` block loads, every timeframe in `data_frequency` has a `min_round_trips`, `n_models` is between 5 and 10, `min_cluster_size` is at least `n_models`, `k_range` starts at 2 or more, `ps_threshold` is between 0 and 1, and `n_blocks` is at least 2
 - [ ] **Commit** before any Case 2 run. The commit time proves the rules came first
 
 ### Step 17: Chunks and rounds (`rolling.py`)
@@ -652,28 +672,35 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
 
 One search per timeframe, not one per round. Each model's signal is computed once on the full history, then the engine runs on each chunk on its own. The rounds then choose from this table, and rerun only the 5 models of each set (Step 19 needs their bar-by-bar returns for the correlations).
 
-- [ ] `run_model_chunks(strategy, prices, chunks, cost_rate)`, one row per chunk. It is `run_model` from Case 1 with a loop over chunks:
+- [ ] `run_model_chunks(strategy, prices, chunks, cost_rate, n_blocks)`, one row per chunk. It is `run_model` from Case 1 with a loop over chunks, plus the net Sharpe of each time block of the chunk (`sharpe_net_b1` ... `sharpe_net_b4`) for stability in time:
 
   ```python
-  def run_model_chunks(strategy, prices, chunks, cost_rate):
+  def run_model_chunks(strategy, prices, chunks, cost_rate, n_blocks):
       signal = strategy.generate_signals(prices)                   # full history, once
       rows = []
       for chunk, (start, end) in enumerate(chunks, start=1):
           result = run_backtest(prices.loc[start:end], signal.loc[start:end], cost_rate)
-          rows.append({**vars(strategy), "chunk": chunk, **summarize(result)})
+          row = {**vars(strategy), "chunk": chunk, **summarize(result)}
+          daily = daily_returns(result["equity_net"])
+          for b, days in enumerate(np.array_split(np.arange(len(daily)), n_blocks), start=1):
+              row[f"sharpe_net_b{b}"] = sharpe(daily.iloc[days])  # block b of the same run, NaN if flat
+          rows.append(row)
       return rows
   ```
+
+  `np.array_split` cuts the day numbers 0, 1, 2, ... into `n_blocks` runs in time order, as equal as possible. The blocks are slices of one run of the chunk, not separate runs, so a position held across a block edge is not sold there.
 
 - [ ] Run it on many cores with Step 14's functions, so one function serves both strategies:
 
   ```python
-  job = partial(run_model_chunks, prices=prices, chunks=chunks, cost_rate=cost_rate)
+  job = partial(run_model_chunks, prices=prices, chunks=chunks, cost_rate=cost_rate, n_blocks=n_blocks)
   results = run_parallel(job, make_sma_models(fasts, slows), n_jobs)     # one list of rows per model
   table = pd.DataFrame([row for rows in results for row in rows])         # flatten into one table
   ```
 
 - [ ] If a model is already long when a chunk starts, the chunk buys at its second bar and pays the cost. That is what starting the model fresh on that chunk would do. Write this in the docstring
 - [ ] Test: the row of chunk 2 equals `run_backtest` on chunk 2 alone (SMA 20/50 on made-up prices)
+- [ ] Test: with `n_blocks` 4, each row has `sharpe_net_b1` to `sharpe_net_b4`; on made-up prices that rise only in the first quarter of the chunk, a model that is long all chunk has a positive `sharpe_net_b1` and NaN (flat price, no risk) in the other blocks
 - [ ] Test: changing a price in the last chunk doesn't change the rows of earlier chunks
 - [ ] Stage `rolling_sweep`: for each timeframe in `rolling.data_frequency` and each strategy, save `reports/rolling/sweeps/<sma|rsi>_<tf>.csv` as soon as it finishes. In `main.py`, not in `all`. Add `save_rolling_csv` to `save.py`, written like the `save_sweep` that Step 15 deletes
 - [ ] Trial run on a small matrix: `fast` 19-21, `slow` 49-51, `1h`, with `n_jobs` 1 and 18: the two tables must be equal
@@ -682,7 +709,7 @@ One search per timeframe, not one per round. Each model's signal is computed onc
 
 ### Step 19: Choose a set on IS, check for decay on OOS (`score.py`, `rolling.py`, `stages/rolling_choose.py`)
 
-The rules are in the table above (k-means, the stable cluster, models in the set, weights, how a set trades, OOS filter). Each piece is a small function, so each can be tested on a hand example. The k-means functions and `set_weights` go in `score.py`; the rest in `rolling.py`.
+The rules are in the table above (k-means, k by prediction strength, stable in time, the stable cluster, models in the set, weights, how a set trades, OOS filter). Each piece is a small function, so each can be tested on a hand example. The k-means functions and `set_weights` go in `score.py`; the rest in `rolling.py`.
 
 - [ ] Add `scikit-learn>=1.5` to `requirements.txt` and install it. It has `KMeans`
 - [ ] `score.py`: `cluster_scores` and `score_models` (Case 1's window) are no longer used by Case 2. Search for their names, then delete them, their tests in `test_score.py` and `window` in the `sweep` block. Case 1 keeps them on `main`
@@ -694,22 +721,67 @@ The rules are in the table above (k-means, the stable cluster, models in the set
       return np.column_stack([(rows[p] - first) / (last - first) for p, (first, last, _) in ranges.items()])
   ```
 
-- [ ] `choose_cluster(is_rows, ranges, min_round_trips, top_share, n_clusters, min_cluster_size)`: the most stable cluster of the IS chunk, or `None` for cash:
+- [ ] `prediction_strength(points, k, n_splits, seed)`: how well two random halves of the models agree on k clusters, from 0 to 1:
+
+  ```python
+  def prediction_strength(points, k, n_splits, seed=0):
+      rng = np.random.default_rng(seed)
+      scores = []
+      for _ in range(n_splits):
+          order = rng.permutation(len(points))
+          x, y = points[order[: len(points) // 2]], points[order[len(points) // 2 :]]
+          by_x = KMeans(n_clusters=k, n_init=10, random_state=seed).fit(x).predict(y)   # Y grouped by X's centres
+          by_y = KMeans(n_clusters=k, n_init=10, random_state=seed).fit_predict(y)      # Y grouped by itself
+          shares = []
+          for j in range(k):
+              labels = by_x[by_y == j]                  # X's labels of the models in Y's cluster j
+              n = len(labels)
+              if n < 2:
+                  continue                              # no pairs in a cluster of one
+              counts = np.bincount(labels)
+              shares.append((counts * (counts - 1)).sum() / (n * (n - 1)))   # pairs still together
+          scores.append(min(shares, default=0.0))       # Y's worst cluster (0 if Y has only clusters of one)
+      return np.mean(scores)
+  ```
+
+  In Y's cluster j, a pair of models is "still together" if X's centres also put both models in one group. If X's labels in cluster j are counted as `counts`, a label with c models gives c × (c − 1) / 2 such pairs, out of n × (n − 1) / 2 pairs in all (the halves cancel). The worst cluster counts, so one area cut in two is enough to fail k.
+- [ ] `choose_k(points, k_range, threshold, n_splits)`: the largest k whose prediction strength reaches the threshold, or `None`:
+
+  ```python
+  def choose_k(points, k_range, threshold, n_splits):
+      first, last = k_range
+      ks = [k for k in range(first, last + 1) if k <= len(points) // 2]   # each half needs k models
+      passing = [k for k in ks if prediction_strength(points, k, n_splits) >= threshold]
+      return max(passing) if passing else None
+  ```
+
+- [ ] `choose_cluster(is_rows, ranges, min_round_trips, top_share, k_range, ps_threshold, ps_splits, min_cluster_size)`: the most stable cluster of the IS chunk, in space and in time. It returns the cluster's rows and a dict for the choices file, or `None` and the dict for cash:
 
   ```python
   from sklearn.cluster import KMeans
 
   rows = drop_rare_models(is_rows, min_round_trips).dropna(subset=["sharpe_net"])
   good = rows[rows["sharpe_net"] >= rows["sharpe_net"].quantile(1 - top_share)]   # top 10%
-  if len(good) < n_clusters:
-      return None                                                  # too few models to cluster: cash
-  labels = KMeans(n_clusters=n_clusters, n_init=10, random_state=0).fit_predict(scale_params(good, ranges))
-  stats = good.groupby(labels)["sharpe_net"].agg(["size", "mean", "std"])   # one row per cluster
-  stats = stats[stats["size"] >= min_cluster_size]
+  points = scale_params(good, ranges)
+  k = choose_k(points, k_range, ps_threshold, ps_splits)
+  if k is None:
+      return None, {"k": None}                                     # no real areas: cash
+  labels = KMeans(n_clusters=k, n_init=10, random_state=0).fit_predict(points)
+  blocks = good.filter(like="sharpe_net_b").fillna(0)             # flat in a block: earned 0 there
+  block_mean = blocks.groupby(labels).mean()                      # one row per cluster, one column per block
+  stats = pd.DataFrame({
+      "size": good.groupby(labels).size(),
+      "mean": good.groupby(labels)["sharpe_net"].mean(),
+      "std_space": good.groupby(labels)["sharpe_net"].std(),      # uneven across the cluster's models
+      "std_time": block_mean.std(axis=1),                         # uneven across the IS blocks
+      "worst_block": block_mean.min(axis=1),
+  })
+  stats = stats[(stats["size"] >= min_cluster_size) & (stats["worst_block"] > 0)]   # stability first
   if stats.empty:
-      return None                                                  # no cluster big enough: cash
-  score = stats["mean"] - stats["std"]
-  return good[labels == score.idxmax()]
+      return None, {"k": k}                                        # no stable cluster: cash
+  stats["score"] = stats["mean"] - stats["std_space"] - stats["std_time"]
+  best = stats["score"].idxmax()
+  return good[labels == best], {"k": k, **stats.loc[best].to_dict()}
   ```
 
   `n_init=10` runs k-means 10 times from different starts and keeps the best split, so one unlucky start doesn't decide the cluster.
@@ -753,10 +825,15 @@ The rules are in the table above (k-means, the stable cluster, models in the set
   ```
 
   Any comparison with NaN is False, so no trades fails.
-- [ ] `choose_round(...)`: `choose_cluster` and `pick_set` on the IS rows of the Step 18 table; `run_models` on IS, then `set_weights` from those results; `combine` on IS and on OOS with the **same** weights; `passes_oos`. It returns one row per round (the IS, OOS and live dates, the cluster's size, average, std and score, the set's IS and OOS net Sharpe, OOS / IS, `passed`) and one row per model of the set (parameters, IS net Sharpe, weight)
+- [ ] `choose_round(...)`: `choose_cluster` and `pick_set` on the IS rows of the Step 18 table; `run_models` on IS, then `set_weights` from those results; `combine` on IS and on OOS with the **same** weights; `passes_oos`. It returns one row per round (the IS, OOS and live dates, the chosen k, the cluster's size, average, std across models, std across blocks, worst block and score, the set's IS and OOS net Sharpe, OOS / IS, `passed`) and one row per model of the set (parameters, IS net Sharpe, weight)
 - [ ] Tests with hand examples:
   - `scale_params`: the first value of a range gives 0, the last 1, the middle 0.5
-  - `choose_cluster`: made-up rows with two blobs far apart on the grid, 30 models each. Blob A has net Sharpe 1.0 ± 0.05; blob B alternates 0.5 and 2.5, so it holds the best single model. With `top_share` 1, `n_clusters` 2 and `min_cluster_size` 25, blob A is chosen (score about 0.95 against about 0.5). With `min_cluster_size` 31, the result is `None`
+  - `prediction_strength`: three tight blobs far apart, 30 points each, give 1.0 with k = 3. With k = 6 each blob is cut, so the result is clearly below 1
+  - `choose_k`: three tight blobs give 3, two give 2 (`k_range` [2, 6], threshold 0.8). With threshold 1.01 the result is `None`
+  - `choose_cluster`, stable in space: two blobs far apart on the grid, 30 models each, `top_share` 1, `min_cluster_size` 25. Blob A has net Sharpe alternating 0.95 and 1.05, and block Sharpes 0.9, 1.0, 1.1, 1.0 for every model. Blob B alternates 0.5 and 2.5, so it holds the best single model, with block Sharpes 1.5 in every block. A is chosen: score 1.0 − 0.05 − 0.08 ≈ 0.87 against 1.5 − 1.02 − 0 ≈ 0.48
+  - `choose_cluster`, stable in time (the gate): blob A against blob C, where every model has net Sharpe 3.0 and block Sharpes 3.2, 3.2, 3.2, −0.01. C's score would be 3.0 − 0 − 1.6 ≈ 1.4, higher than A's, but it loses money in block 4, so A is chosen
+  - `choose_cluster`, stable in time (the penalty): blob A against blob D, where every model has net Sharpe 1.2 and block Sharpes 0.2, 2.2, 0.2, 2.2. All blocks are positive, but D's score is 1.2 − 0 − 1.15 ≈ 0.05, so A is chosen. Without the time std, D would win (1.2 against 0.95)
+  - `choose_cluster`: with `min_cluster_size` 31 the result is `None`; with a NaN block Sharpe for every model of A (flat in that block), A's worst block is 0 and A can't be chosen
   - `pick_set`: on blob A, 5 different models, all from the blob, and spread out: together they cover at least half of the blob's range in each parameter
   - `set_weights`: correlations A-B 0.9, A-C 0.5, B-C 0.5 give averages 0.7, 0.7, 0.5 and weights 0.294, 0.294, 0.412
   - `combine`: two models at 0.5 each, one flat, one +10%: the set ends at +5%
@@ -766,7 +843,9 @@ The rules are in the table above (k-means, the stable cluster, models in the set
 - [ ] Stage `rolling_choose`: for each walk-forward, save `reports/rolling/choices_<sma|rsi>_<tf>.csv` (one row per round) and `sets_<sma|rsi>_<tf>.csv` (one row per model per round)
 - [ ] Charts (`plotting/rolling.py`):
   - The set's parameters against round, for example `fast` and `slow` for SMA, with the chosen cluster's centre larger than the 5 models. This shows whether the cluster moves, which is my mentor's claim
-  - For the first and last round of each walk-forward: the top 10% of models as dots coloured by k-means cluster, the chosen cluster outlined and the 5 models marked. SMA: `fast` against `slow`; RSI: `buy_below` against `sell_above`, one panel per few `period` values. This shows whether the clusters are real areas
+  - For the first and last round of each walk-forward: the top 10% of models as dots coloured by k-means cluster, the chosen cluster outlined and the 5 models marked. SMA: `fast` against `slow`; RSI: `buy_below` against `sell_above`, one panel per few `period` values. This shows whether the clusters are real areas (stable in space)
+  - Prediction strength against k for the same rounds, with the 0.8 line and the chosen k marked; and the chosen k against round
+  - The chosen cluster's 4 block Sharpes against round, as a small grid. This shows whether it is stable in time inside IS
   - IS and OOS net Sharpe of the set against round, with the rounds that failed marked. This shows the decay
 - [ ] **Commit** the choices before the live run, for the same reason as Step 11
 
@@ -798,7 +877,8 @@ Case 1 on 2023-2024, for comparison: SMA chosen 1.70, RSI chosen 1.81, Buy & Hol
 - [ ] The analysis answers these questions:
   - Does rolling beat Buy & Hold on the same dates? Does it beat Case 1 on 2023-2024?
   - Does the chosen cluster move from round to round, or jump around at random? (Step 19 chart)
-  - Are the k-means clusters real areas of the matrix, or does k = 8 cut one area in two or join two areas into one? (Step 19 scatter. Analysis only: k is not changed afterwards)
+  - Are the k-means clusters real areas of the matrix? Does the k from prediction strength still cut one area in two or join two areas into one? How often does no k reach 0.8? (Step 19 scatter and prediction strength chart. Analysis only: the rule is not changed afterwards)
+  - Is the chosen cluster's stability in time on IS a sign of stability later? Do clusters with a small std across blocks decay less from IS to OOS and live? How often does the "every block above 0" gate send the strategy to cash? (Analysis only)
   - For each round, how does the set's Sharpe fall from IS to OOS to live? That drop is the overfitting bias measured directly
   - How often does the OOS filter send the strategy to cash, and how often is the reason decay (OOS > 0 but below 0.5 × IS)? Would the rejected sets have lost in their live chunk? (Analysis only: the rule is not changed afterwards)
   - Did the set of 5 do better live than its best model alone would have? Are the weights far from equal, or are the 5 models so alike that the weights hardly matter? (Analysis only)
@@ -825,6 +905,8 @@ From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce
 | Monte Carlo simulation | Shuffle or resample the returns or trades thousands of times to see what luck alone can produce | After Case 2: check whether a final result is better than luck, in both cases |
 | Market regimes | Periods when the market behaves differently: rising, falling, sideways | After Case 2: split the results by regime. 20/50, 34/89 and 50/200 can be poor in one regime but stable overall |
 | k-means clustering | Splits points into k groups: put k centres, give each point to its nearest centre, move each centre to the average of its points, repeat until nothing changes | Case 2, Step 19: finds the stable cluster in each IS chunk, then spreads the 5 models over it |
+| Prediction strength | A way to choose k for clustering when there are no labels. Cluster two random halves of the data; if the clusters are real, the halves agree on which points belong together. (Held-out SSE can't choose k: it always falls as k grows) | Case 2, Step 19: chooses k in each IS chunk, so the clusters are real areas (stable in space) |
+| Stability in space and time | A stable cluster is an area of similar, good models (space) that stays good through the whole period (time). My mentor's first criterion, before a high Sharpe | Case 2, Step 19: the cluster's score and the "every block above 0" gate |
 | Correlation weighting | Give more weight to models that move less like the others, so the set is more diversified | Case 2, Step 19 |
 | Alpha decay | An edge that gets weaker over time, for example as more traders use it. It shows as a lower Sharpe out of sample than in sample | Case 2, the OOS filter |
 
@@ -832,8 +914,9 @@ From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce
 
 1. ~~Is "average − standard deviation of net Sharpe in a window" a good way to find a stable cluster?~~ Answered 22 Dec: my mentor usually uses k-means, and other methods are fine to try. They choose by stable cluster, then take 5-10 models from it, weighted by the correlations of the strategies in the cluster. Still open, with my default in brackets:
    - k-means on which models and which features? (the top 10% by IS net Sharpe, on their parameters scaled to 0-1; net Sharpe is not a feature)
-   - How do you choose k? (fixed at 8)
-   - Which cluster is "stable"? (the highest average − std of net Sharpe, among clusters of at least 25 models)
+   - How do you choose k? (each round on IS, by prediction strength: the largest k from 2 to 12 whose clusters two random halves of the models agree on at least 80% of the time; none: cash)
+   - What makes a cluster "stable"? (stable in space and in time. Time: the IS chunk cut into 4 blocks; the cluster's average net Sharpe must be above 0 in every block)
+   - Which cluster is "stable"? (among clusters of at least 25 models that pass the block gate: the highest average − std across models − std across blocks, of net Sharpe)
    - Which 5-10 models of the cluster? (5 spread over it: k-means with k = 5 inside the cluster, the model nearest each centre)
    - Weights from correlation: how exactly? (`1 / average correlation with the others`, scaled to sum to 1)
 2. ~~In Case 2, how much past data should each choice use?~~ Answered: 10,000 candles per chunk, IS → OOS filter → live, each round independent. ~~Is OOS only pass/fail?~~ Answered 22 Dec: check whether the metrics decay. IS Sharpe 3 → OOS Sharpe 1 still makes money, but the alpha is decaying, so drop it. Still open, with my default in brackets:
@@ -872,6 +955,10 @@ From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce
 23. OOS made money, so why drop the set? (Alpha decay: IS Sharpe 3 → OOS 1)
 24. How does k-means find clusters, and why scale the parameters before it?
 25. k-means starts from random centres. How do you make sure the same run gives the same set?
+26. How did you choose k? Why not cross-validation on SSE? (Held-out SSE falls for every extra centre, so it always picks the largest k)
+27. Why take the largest k that passes prediction strength, not the one with the highest score? (Small k always agrees easily: two areas joined into one are found by both halves too)
+28. What does "stable in time" mean, and how do you measure it before you see OOS?
+29. A cluster has the highest average Sharpe but lost money in one IS block. Why not choose it?
 
 ## 9. Daily log template
 
