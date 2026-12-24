@@ -1,57 +1,53 @@
-"""Score every model by its window of neighbours, then choose the best one"""
+"""Choose the most stable cluster of models on IS with k-means, then weight its set"""
 import numpy as np
 import pandas as pd
 
+from sklearn.cluster import KMeans
 
-#            slow: 10    11    12    13    14
-# fast 2:         0.8   0.8   0.8   0.0   1.5
-# fast 3:         0.9   0.9   0.9   2.7   1.5
-# fast 4:         1.0   1.0   1.0   0.0   NaN
+def scale_params(rows, ranges):
+    """Each parameter to 0-1 by its range"""
+    return np.column_stack([(rows[p] - first) / (last - first) for p, (first, last, _) in ranges.items()])
+
+    # ranges = {"fast": [2, 100, 1], "slow": [3, 200, 1]}
+    # rows:  fast slow          ->   [[0.1837, 0.2386],
+    #          20   50                [0.2041, 0.2386],
+    #          22   50                [0.1837, 0.2893]]
+    #          20   60
 
 
-def cluster_scores(matrix, window):
-    """Average and std of the window around each model (NaN = window not full)"""
-    shape = [2 * step + 1 for step in window]           # [1, 1] -> [3, 3] the full shape around center
-    axes = tuple(range(-len(shape),0))                  # 2D: (-2, -1)      3D: (-3, -2, -1)
-    windows = np.lib.stride_tricks.sliding_window_view(matrix, shape) 
+def prediction_strength(points, k, n_splits, seed=0):
+    """How well two random halves of the models agree on k clusters"""
+    rng = np.random.default_rng(seed)
+    scores = []
+    for _ in range(n_splits): 
+        order = rng.permutation(len(points))                                            # [ 2 11  3 10  0  4  7  5 | 14 12  6  9 13  8  1 15]
+        x = points[order[: len(points) // 2]]                                           # P2, P11, P3, P10, P0, P4, P7, P5     -> shape (8, 2)
+        y = points[order[len(points) // 2:]]                                            # P14, P12, P6, P9, P13, P8, P1, P15   -> shape (8, 2)
+        
+        by_x = KMeans(n_clusters=k, n_init=10, random_state=seed).fit(x).predict(y)     # Y grouped by X's centres return   [2, 2, 2, 0, 0, 1, 1, 1]
+        by_y = KMeans(n_clusters=k, n_init=10, random_state=seed).fit_predict(y)        # Y grouped by itself               [0, 0, 0, 1, 1, 1, 2, 2]
+        
+        shares = []
+        
+        for j in range(k):                      # example for group 1
+            labels = by_x[by_y == j]            # labels = [0, 0, 1]    centres x predict(y) for y in group 1 (clustered by y)
+            n = len(labels)
+            if n < 2:
+                continue
+            counts = np.bincount(labels)        # [2, 1]    2 models labelled "0", 1 model labelled "1"
+            shares.append((counts * (counts - 1)).sum() / (n * (n - 1)))
+            # each group generate c*(c-1)/2 good pairs in the same group. 
+            # here group "0" generate 2C2 = 1, group "1" generate 1C2 = 0, group "2" generate => total generate 1
+            # total n*(n-1)/2 pairs
+        
+        scores.append(min(shares, default=0.0))       # Y's worst cluster through groups
     
-    # position [0,0]          position [0,1]          position [0,2]    here new matrix is only row 0
-    # 0.8 0.8 0.8             0.8 0.8 0.0             0.8 0.0 1.5
-    # 0.9 0.9 0.9             0.9 0.9 2.7             0.9 2.7 1.5
-    # 1.0 1.0 1.0             1.0 1.0 0.0             1.0 0.0 NaN
-    # windows.shape = (1 row, 3 column, 3 cell, 3 cell)
+    return np.mean(scores)
 
 
-    middle = tuple(slice(steps,size - steps) for steps, size in zip(window, matrix.shape))
-    # middle = (rows = slice(1,2), column = slice(1,4))
-
-    average = np.full(matrix.shape, np.nan)
-    std = np.full(matrix.shape, np.nan)
-    # start with "no score"
-
-    average[middle] = windows.mean(axis = axes)         
-    std[middle] = windows.std(axis=axes)
-
-    return average, std
-
-
-def score_models(table, params, window):
-    """Add the columns average, std and score to a sweep table"""
-    values = [sorted(table[param].unique()) for param in params]
-    # list different values that appear         [ [2,3,4], [10,11,12,13,14] ]
-
-    grid = pd.MultiIndex.from_product(values, names=params)         # make every combination of values
-    sharpes = table.set_index(params)["sharpe_net"].reindex(grid)   # label each row by (fast, slow), keeps Sharpe column, put rows in grid order
-    matrix = sharpes.to_numpy().reshape([len(v) for v in values])   # reshape: give 15 numbers as one long list => fold the list into 3 rows of 5
-
-    average, std = cluster_scores(matrix, window)
-    scores = pd.DataFrame({"average": average.ravel(), "std": std.ravel()}, index = grid)       # ravel() unfold 3x5 into list of 15, labels each value with (fast, slow)
-    scores["score"] = scores["average"] - scores["std"]             # rule to calculate average - std
-
-    return table.join(scores, on=params)
-    #    fast  slow  sharpe_net  average     std   score
-    # 5     3    10         0.9      NaN     NaN     NaN
-    # 6     3    11         0.9      0.9  0.0816  0.8184
-    # 7     3    12         0.9      0.9  0.7379  0.1621
-    # 8     3    13         2.7      NaN     NaN     NaN
-
+def choose_k(points, k_range, threshold, n_splits):
+    """The largest k whose prediction strength reaches the threshold, or None (keep cash)"""
+    first, last = k_range
+    ks = [k for k in range(first, last + 1) if k <= len(points) // 2]       # each half of points > k
+    passing = [k for k in ks if prediction_strength(points, k, n_splits) >= threshold]
+    return max(passing) if passing else None

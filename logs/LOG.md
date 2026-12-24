@@ -100,19 +100,19 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
    - **Trial run:** worked on smaller tables (SMA on 4h and 1d, RSI on 4h). The final figures need the full sweep.
 
 ## 2026-12-22 (Day 6)
-**Exploring** Find the stable cluster
-- Spatial smoothing
-- K-means clustering
-- Explicit neighborhood penalty
+
+**Explored**
+- **Ways to find a stable cluster:** spatial smoothing, k-means clustering, and an explicit penalty on neighbouring models.
 
 **Overall**
-The finished code for Case 1 (Choose Once) is kept only on the `Finish-Choose-Once` branch.
-Case 2 (Rolling Update) is still ongoing. 
+- Case 1 (Choose Once) is finished. Its code is kept only on the `Finish-Choose-Once` branch.
+- Case 2 (Rolling Update) has started.
 
-**Done** Case 1 (Choose Once)
+**Done: Case 1 (Choose Once)**
+
 Pick the best model on the train period, then run it once on the test period.
 1. **Full sweep:** ran all 213,100 models and drew the 10 final heatmaps.
-2. **Score** ([score.py](../src/score.py)): scores each model by its window, the block of neighbouring models around it.
+2. **Score** (`score.py` on `Finish-Choose-Once`): scores each model by its window, the block of neighbouring models around it.
    - **Rule:** score = average net Sharpe of the window − its standard deviation.
    - **No score:** if the window is not full.
    - **Window:** SMA ±5 `fast` and ±10 `slow` (11 × 21 = 231 models). RSI ±2 on each parameter (5 × 5 × 5 = 125 models).
@@ -146,3 +146,50 @@ Pick the best model on the train period, then run it once on the test period.
 **Ongoing (Case 2: Rolling Update)**
 1. **Sweep** ([sweep.py](../src/sweep.py)): moved the sweep code here and made it run on several CPU cores.
 2. **Cleanup:** removed the files that only Case 1 needed.
+
+
+## 2026-12-23 (Day 7)
+
+**Explored**
+- **What "stable" means:** my mentor asked for the most stable area, not the best metric. My working definition: a cluster is stable in **space** (the good models form a real area of the matrix and are similarly good) and in **time** (the area makes money all through the IS chunk, not in one lucky stretch).
+- **How to choose k for k-means:** compared a fixed k = 8, cross-validation on Sharpe, and prediction strength. Chose **prediction strength**: cluster two random halves of the models; if the clusters are real areas, the halves agree on which models belong together.
+
+**Overall**
+- Case 2 chooses again and again, each time on recent data only. Each round uses 3 chunks in a row: **IS** (choose a set of models) → **OOS** (check that it still works and has not decayed) → **live** (trade it). Only live results count.
+- Steps 16-18 of the plan are done. Step 19 (choosing on IS) has started.
+
+**Done: Case 2 (Rolling Update)**
+1. **Rules** ([setting.yaml](../setting.yaml), [PLAN.md](../PLAN.md) section 6): every Case 2 rule is in a `rolling` block, committed before any Case 2 run. The rules my mentor hasn't confirmed yet are in PLAN.md section 7, each with my default.
+2. **Chunks and rounds** ([rolling.py](../src/rolling.py)): 2018-08-01 to 2024-12-31 is cut into chunks of 10,000 candles, counted back from the last candle. The leftover candles at the start are not used.
+
+   | Timeframe | Candles | Chunks | Rounds (live chunks) | Live from |
+   |---|---|---|---|---|
+   | 15m | 225,120 | 22 | 20 | 2019-04-19 |
+   | 30m | 112,560 | 11 | 9 | 2019-11-14 |
+   | 1h | 56,280 | 5 | 3 | 2021-07-31 |
+
+   `4h` (1 chunk) and `1d` (0 chunks) can't make one round, so they are left out.
+3. **Every model on every chunk** (`run_model_chunks` in [rolling.py](../src/rolling.py)): each model's signal is computed once on the full history, then the engine runs on each chunk alone, starting flat. Each row also stores the net Sharpe of the chunk's 4 time blocks, to check stability in time later.
+4. **Rolling sweep stage** ([rolling_sweep.py](../src/stages/rolling_sweep.py)): `python main.py rolling_sweep` runs every model on every chunk on 18 processes and saves one table per strategy and timeframe.
+   - **Trial run:** on a small matrix, 1 process and 18 processes give the same table.
+   - **Timing:** 200 models on `15m` take 15s (SMA) and 31s (RSI), so the full run should take about 2.5 hours. The full run has not been done yet.
+5. **Tests:** 62 tests, all pass. New ones:
+   - **Chunks and rounds:** hand example (25 bars, size 10 → 2 chunks, 0 rounds); every chunk is full, chunks don't overlap, the last one ends on the last bar.
+   - **Chunk runs:** the row of chunk 2 equals a run on chunk 2 alone; block Sharpes show when the money was made; changing the last chunk doesn't change earlier rows (no lookahead).
+
+**Ongoing (Step 19: choose a set on IS)**
+
+In each round, on the IS chunk only:
+1. Keep the top 10% of models by net Sharpe.
+2. Scale each parameter to 0-1 by its range, so `slow` (range 197) doesn't count twice as much as `fast` (range 98).
+3. Choose k: the largest k from 2 to 12 with prediction strength ≥ 0.8. If no k passes, stay in cash.
+4. Run k-means with that k. Keep clusters of at least 25 models that make money in all 4 blocks, then choose the highest score = average − std across models − std across blocks (all net Sharpe).
+5. Take 5 models spread over that cluster and weight them by correlation: a model that moves less like the others gets more weight. Correlation only weights; it doesn't choose the cluster.
+6. OOS filter: the set passes if its OOS net Sharpe is above 0 and at least half its IS net Sharpe. Otherwise, cash.
+
+So far (not committed yet): added scikit-learn, removed the Case 1 window scoring, and wrote steps 2-3 (`scale_params`, `prediction_strength`, `choose_k` in [score.py](../src/score.py)) with 3 tests.
+
+**Next**
+- Run the full rolling sweep (about 2.5 hours)
+- Finish Step 19: choose the cluster, pick the 5 models, weights, OOS filter
+- Send my mentor the open questions in PLAN.md section 7

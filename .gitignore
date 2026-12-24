@@ -20,6 +20,7 @@ data/*
 # Report file
 !reports/**/*.csv
 reports/results/
+reports/rolling/sweeps
 
 # Editor / OS
 .vscode/
