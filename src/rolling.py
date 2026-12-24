@@ -1,4 +1,4 @@
-"""Case 2: rolling optimization (walk-forward)
+"""Rolling optimization (walk-forward)
 
     chunks = make_chunks(prices.index, 10000)     # [(first time, last time), ...] count backward
     rounds = make_rounds(len(chunks))             # [{"round": 1, "is": 1, "oos": 2, "live": 3}, ...]
@@ -25,13 +25,17 @@ def run_model_chunks(strategy, prices, chunks, cost_rate, n_blocks):
     
     signal = strategy.generate_signals(prices)
     rows = []
+
     for chunk, (start, end) in enumerate(chunks, start=1):
         result = run_backtest(prices.loc[start:end], signal.loc[start:end], cost_rate)
         row = {**vars(strategy), "chunk": chunk, **summarize(result)}
         daily = daily_returns(result["equity_net"])
+        
         for b, days in enumerate(np.array_split(np.arange(len(daily)), n_blocks), start=1):
             row[f"sharpe_net_b{b}"] = sharpe(daily.iloc[days])
+        
         rows.append(row)
+
     return rows
 
     # run for one model SMA(19.49)

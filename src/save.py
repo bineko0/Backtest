@@ -58,10 +58,33 @@ def finish_figure(fig, cfg, name, folder=REPORTS_DIR, dates=True):
     plt.close(fig)                                              # free memory, since nothing will show it
     print("Saved", path)
 
-def save_rolling_csv(table, name, folder = REPORTS_DIR):
+
+def save_rolling_csv(table, name, folder=REPORTS_DIR):
     """Save one Case 2 search table: one row per (model, chunk)"""
     sweep_dir = folder/"rolling"/"sweeps"
     sweep_dir.mkdir(parents=True, exist_ok=True)
     path = sweep_dir/f"{name}.csv"
     table.to_csv(path, index=False)
     return path
+
+
+def load_rolling_csv(name, folder=REPORTS_DIR):
+    """Read back one search table saved by save_rolling_csv"""
+    return pd.read_csv(folder/"rolling"/"sweeps"/f"{name}.csv")
+
+
+def save_rolling_rows(rows, name, folder=REPORTS_DIR):
+    """Save the rows of one walk-forward (choices or sets): list of dicts -> reports/rolling/<name>.csv"""
+    rolling_dir = folder/"rolling"
+    rolling_dir.mkdir(parents=True, exist_ok=True)
+    path = rolling_dir/f"{name}.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return path
+
+
+def load_rolling_rows(name, folder=REPORTS_DIR):
+    """Read back rows saved by save_rolling_rows; an all-cash walk-forward has an empty sets file"""
+    try:
+        return pd.read_csv(folder/"rolling"/f"{name}.csv")
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame()

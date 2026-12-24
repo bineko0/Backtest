@@ -94,5 +94,3 @@ def test_changing_the_last_chunk_does_not_change_earlier_rows():
     
     pd.testing.assert_frame_equal(pd.DataFrame(after[:2]), pd.DataFrame(before[:2]))   # chunks 1-2: same
     assert after[2]["cum_net"] != before[2]["cum_net"]                  # chunk 3 did change
-
-
