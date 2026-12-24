@@ -160,9 +160,11 @@ src/
   metrics.py         cumulative return, Sharpe, drawdown, one summary row per run
   save.py            file names, read and write everything in reports/
   sweep.py           make the SMA and RSI models, run them on many cores (Step 14), drop rare models
-  score.py           (Step 19) k-means: scale the parameters, choose k (prediction strength), choose the stable cluster, pick the set, correlation weights
-                     (Case 1's window score is deleted in Step 19)
-  rolling.py         (Steps 17-20) chunks, rounds, every model on every chunk, choose per round, join live chunks
+  choose.py          (Step 19) k-means: scale the parameters, choose k (prediction strength), choose the stable cluster, pick the set
+                     (was score.py: Case 1's window score is deleted in Step 19, then the file renamed)
+  after_choose.py    (Step 19) trade a chosen set on one chunk: rerun its models, close out the last bar, correlation weights, combine them with their weights, OOS decay check
+  run.py             (Step 19) run_round: one round from IS to OOS: choose the cluster and the set, weights, decay check
+  rolling.py         (Steps 17-18, 20) chunks, rounds, every model on every chunk, join live chunks
   plotting/
     style.py         dark theme and figure size, shared by every chart
     candles.py       candlestick chart
@@ -714,13 +716,13 @@ One search per timeframe, not one per round. Each model's signal is computed onc
   | All 6 tables | | ≈ 2.5 hours |
 - [ ] Full run. Table sizes: SMA `15m` 14,751 × 22 = 324,522 rows, RSI `15m` 27,869 × 22 = 613,118 rows
 
-### Step 19: Choose a set on IS, check for decay on OOS (`score.py`, `rolling.py`, `stages/rolling_choose.py`)
+### Step 19: Choose a set on IS, check for decay on OOS (`choose.py`, `after_choose.py`, `run.py`, `stages/rolling_choose.py`)
 
-The rules are in the table above (k-means, k by prediction strength, stable in time, the stable cluster, models in the set, weights, how a set trades, OOS filter). Each piece is a small function, so each can be tested on a hand example. The k-means functions and `set_weights` go in `score.py`; the rest in `rolling.py`.
+The rules are in the table above (k-means, k by prediction strength, stable in time, the stable cluster, models in the set, weights, how a set trades, OOS filter). Each piece is a small function, so each can be tested on a hand example. The k-means functions go in `choose.py` (tests in `test_choose.py`). `close_out`, `run_chosen_models`, `set_weights`, `combine` and `passes_oos` trade the chosen set, so they go in `after_choose.py` (tests in `test_after_choose.py`). `run_round` puts one round together in its own file `run.py` (tests in `test_run.py`), so `rolling.py` stays about chunks and doesn't load scikit-learn.
 
-- [ ] Add `scikit-learn>=1.5` to `requirements.txt` and install it. It has `KMeans`
-- [ ] `score.py`: `cluster_scores` and `score_models` (Case 1's window) are no longer used by Case 2. Search for their names, then delete them, their tests in `test_score.py` and `window` in the `sweep` block. Case 1 keeps them on `main`
-- [ ] `scale_params(rows, ranges)`: `ranges` is the strategy's block in `sweep`, for example `{"fast": [2, 100, 1], "slow": [3, 200, 1]}`:
+- [x] Add `scikit-learn>=1.5` to `requirements.txt` and install it. It has `KMeans`
+- [x] `score.py`: `cluster_scores` and `score_models` (Case 1's window) are no longer used by Case 2. Search for their names, then delete them, their tests in `test_score.py` and `window` in the `sweep` block. Case 1 keeps them on `main`. Then rename `score.py` to `choose.py` and `test_score.py` to `test_choose.py`: the file now chooses the cluster and the set
+- [x] `scale_params(rows, ranges)`: `ranges` is the strategy's block in `sweep`, for example `{"fast": [2, 100, 1], "slow": [3, 200, 1]}`:
 
   ```python
   def scale_params(rows, ranges):
@@ -728,7 +730,7 @@ The rules are in the table above (k-means, k by prediction strength, stable in t
       return np.column_stack([(rows[p] - first) / (last - first) for p, (first, last, _) in ranges.items()])
   ```
 
-- [ ] `prediction_strength(points, k, n_splits, seed)`: how well two random halves of the models agree on k clusters, from 0 to 1:
+- [x] `prediction_strength(points, k, n_splits, seed)`: how well two random halves of the models agree on k clusters, from 0 to 1:
 
   ```python
   def prediction_strength(points, k, n_splits, seed=0):
@@ -752,7 +754,7 @@ The rules are in the table above (k-means, k by prediction strength, stable in t
   ```
 
   In Y's cluster j, a pair of models is "still together" if X's centres also put both models in one group. If X's labels in cluster j are counted as `counts`, a label with c models gives c × (c − 1) / 2 such pairs, out of n × (n − 1) / 2 pairs in all (the halves cancel). The worst cluster counts, so one area cut in two is enough to fail k.
-- [ ] `choose_k(points, k_range, threshold, n_splits)`: the largest k whose prediction strength reaches the threshold, or `None`:
+- [x] `choose_k(points, k_range, threshold, n_splits)`: the largest k whose prediction strength reaches the threshold, or `None`:
 
   ```python
   def choose_k(points, k_range, threshold, n_splits):
@@ -762,7 +764,7 @@ The rules are in the table above (k-means, k by prediction strength, stable in t
       return max(passing) if passing else None
   ```
 
-- [ ] `choose_cluster(is_rows, ranges, min_round_trips, top_share, k_range, ps_threshold, ps_splits, min_cluster_size)`: the most stable cluster of the IS chunk, in space and in time. It returns the cluster's rows and a dict for the choices file, or `None` and the dict for cash:
+- [x] `choose_cluster(is_rows, ranges, min_round_trips, top_share, k_range, ps_threshold, ps_splits, min_cluster_size)`: the most stable cluster of the IS chunk, in space and in time. It returns the cluster's rows and a dict for the choices file, or `None` and the dict for cash:
 
   ```python
   from sklearn.cluster import KMeans
@@ -792,7 +794,7 @@ The rules are in the table above (k-means, k by prediction strength, stable in t
   ```
 
   `n_init=10` runs k-means 10 times from different starts and keeps the best split, so one unlucky start doesn't decide the cluster.
-- [ ] `pick_set(cluster, ranges, n_models)`: 5 models spread over the chosen cluster:
+- [x] `pick_set(cluster, ranges, n_models)`: 5 models spread over the chosen cluster:
 
   ```python
   from sklearn.metrics import pairwise_distances_argmin
@@ -803,9 +805,9 @@ The rules are in the table above (k-means, k by prediction strength, stable in t
   return cluster.iloc[np.unique(nearest)]                         # two centres can share one model (rare): keep it once
   ```
 
-- [ ] `close_out(result, cost_rate)`: if the last position is 1, subtract `cost_rate` from the last bar's `net` and recompute `equity_net`
-- [ ] `run_models(strategies, prices, start, end, cost_rate)`: each model's signal on the full history, `run_backtest` on the chunk alone, then `close_out`. One result per model
-- [ ] `set_weights(corr, min_avg_corr)`: `corr` is the correlation matrix of the models' IS daily net returns (`daily_returns` from `metrics.py`, joined with `pd.concat(axis=1)`, then `.corr()`):
+- [x] `close_out(result, cost_rate)`: if the last position is 1, subtract `cost_rate` from the last bar's `net` and recompute `equity_net`
+- [x] `run_chosen_models(strategies, prices, start, end, cost_rate)`: each model's signal on the full history, `run_backtest` on the chunk alone, then `close_out`. One result per model
+- [x] `set_weights(corr, min_avg_corr)`: `corr` is the correlation matrix of the models' IS daily net returns (`daily_returns` from `metrics.py`, joined with `pd.concat(axis=1)`, then `.corr()`):
 
   ```python
   n = len(corr)
@@ -814,7 +816,7 @@ The rules are in the table above (k-means, k by prediction strength, stable in t
   return raw / raw.sum()
   ```
 
-- [ ] `combine(results, weights)`: one result for the set. Each model trades its weight of the money from the start of the chunk, with no rebalancing:
+- [x] `combine(results, weights)`: one result for the set. Each model trades its weight of the money from the start of the chunk, with no rebalancing:
 
   ```python
   set_ = pd.DataFrame({col: sum(w * r[col] for w, r in zip(weights, results))
@@ -825,30 +827,48 @@ The rules are in the table above (k-means, k by prediction strength, stable in t
   ```
 
   `summarize()` counts round trips from a 0/1 position, so for a set add up the models' round trips instead. `position` is now the share of money invested, so its mean is still `time_invested`.
-- [ ] `passes_oos(is_sharpe, oos_sharpe, min_sharpe, min_ratio)`, my mentor's decay check:
+- [x] `passes_oos(is_sharpe, oos_sharpe, min_sharpe, min_ratio)`, my mentor's decay check:
 
   ```python
   return is_sharpe > 0 and oos_sharpe > min_sharpe and oos_sharpe >= min_ratio * is_sharpe
   ```
 
   Any comparison with NaN is False, so no trades fails.
-- [ ] `choose_round(...)`: `choose_cluster` and `pick_set` on the IS rows of the Step 18 table; `run_models` on IS, then `set_weights` from those results; `combine` on IS and on OOS with the **same** weights; `passes_oos`. It returns one row per round (the IS, OOS and live dates, the chosen k, the cluster's size, average, std across models, std across blocks, worst block and score, the set's IS and OOS net Sharpe, OOS / IS, `passed`) and one row per model of the set (parameters, IS net Sharpe, weight)
-- [ ] Tests with hand examples:
-  - `scale_params`: the first value of a range gives 0, the last 1, the middle 0.5
-  - `prediction_strength`: three tight blobs far apart, 30 points each, give 1.0 with k = 3. With k = 6 each blob is cut, so the result is clearly below 1
-  - `choose_k`: three tight blobs give 3, two give 2 (`k_range` [2, 6], threshold 0.8). With threshold 1.01 the result is `None`
-  - `choose_cluster`, stable in space: two blobs far apart on the grid, 30 models each, `top_share` 1, `min_cluster_size` 25. Blob A has net Sharpe alternating 0.95 and 1.05, and block Sharpes 0.9, 1.0, 1.1, 1.0 for every model. Blob B alternates 0.5 and 2.5, so it holds the best single model, with block Sharpes 1.5 in every block. A is chosen: score 1.0 − 0.05 − 0.08 ≈ 0.87 against 1.5 − 1.02 − 0 ≈ 0.48
-  - `choose_cluster`, stable in time (the gate): blob A against blob C, where every model has net Sharpe 3.0 and block Sharpes 3.2, 3.2, 3.2, −0.01. C's score would be 3.0 − 0 − 1.6 ≈ 1.4, higher than A's, but it loses money in block 4, so A is chosen
-  - `choose_cluster`, stable in time (the penalty): blob A against blob D, where every model has net Sharpe 1.2 and block Sharpes 0.2, 2.2, 0.2, 2.2. All blocks are positive, but D's score is 1.2 − 0 − 1.15 ≈ 0.05, so A is chosen. Without the time std, D would win (1.2 against 0.95)
-  - `choose_cluster`: with `min_cluster_size` 31 the result is `None`; with a NaN block Sharpe for every model of A (flat in that block), A's worst block is 0 and A can't be chosen
-  - `pick_set`: on blob A, 5 different models, all from the blob, and spread out: together they cover at least half of the blob's range in each parameter
-  - `set_weights`: correlations A-B 0.9, A-C 0.5, B-C 0.5 give averages 0.7, 0.7, 0.5 and weights 0.294, 0.294, 0.412
-  - `combine`: two models at 0.5 each, one flat, one +10%: the set ends at +5%
-  - `close_out`: a chunk that ends long pays one exit cost on the last bar; one that ends flat pays nothing
-  - `passes_oos`: IS 3 → OOS 1 fails, IS 2 → OOS 1.2 passes, IS -1 → OOS 0.5 fails, OOS NaN fails
-- [ ] Test (no lookahead): changing prices in the live chunk changes nothing; changing the OOS chunk can change `passed`, but never the set or its weights
-- [ ] Stage `rolling_choose`: for each walk-forward, save `reports/rolling/choices_<sma|rsi>_<tf>.csv` (one row per round) and `sets_<sma|rsi>_<tf>.csv` (one row per model per round)
-- [ ] Charts (`plotting/rolling.py`):
+- [x] `run_round(...)` in `run.py`: `choose_cluster` and `pick_set` on the IS rows of the Step 18 table; `run_chosen_models` on IS, then `set_weights` from those results; `combine` on IS and on OOS with the **same** weights; `passes_oos`. It returns one row per round (the IS, OOS and live dates, the chosen k, the cluster's size, average, std across models, std across blocks, worst block and score, the set's IS and OOS net Sharpe, OOS / IS, `passed`) and one row per model of the set (parameters, IS net Sharpe, weight)
+
+  Example on made-up rising prices (1,200 daily bars, chunks of 400, 48 SMA models, `top_share` 1, k 2, 3 models):
+
+  ```text
+  round_ = {"round": 1, "is": 1, "oos": 2, "live": 3}
+    is   = chunks[0] = 2020-01-01 → 2021-02-03
+    oos  = chunks[1] = 2021-02-04 → 2022-03-10
+    live = chunks[2] = 2022-03-11 → 2023-04-14
+
+  1. choose_cluster on the chunk-1 rows → k = 2, best cluster: 24 models, mean 3.32, std_space 0.29, std_time 1.73 → score 3.32 − 0.29 − 1.73 = 1.30
+  2. pick_set → 3 models: (6,10), (6,13), (6,16)
+  3. rerun them on IS → correlations of their daily returns → set_weights → 0.339, 0.328, 0.333
+  4. combine on IS → set's IS Sharpe 3.29
+     combine on OOS, same weights → set's OOS Sharpe 4.47
+  5. passes_oos(3.29, 4.47, 0, 0.5): 3.29 > 0 ✔, 4.47 > 0 ✔, 4.47 ≥ 1.64 ✔ → passed = True
+  ```
+
+- [x] Tests with hand examples:
+  - (done) `scale_params`: the first value of a range gives 0, the last 1, the middle 0.5
+  - (done) `prediction_strength`: three tight blobs far apart, 30 points each, give 1.0 with k = 3. With k = 6 each blob is cut, so the result is clearly below 1
+  - (done) `choose_k`: three tight blobs give 3, two give 2 (`k_range` [2, 6], threshold 0.8). With threshold 1.01 the result is `None`
+  - (done) `choose_cluster`, stable in space: two blobs far apart on the grid, 6 × 6 = 36 models each and square after scaling (`slow` in steps of 2), `top_share` 1, `min_cluster_size` 25. A thin 6 × 5 rectangle failed: every half cut it the same way, so k = 4 passed prediction strength and each piece fell below 25. Blob A has net Sharpe alternating 0.95 and 1.05, and block Sharpes 0.9, 1.0, 1.1, 1.0 for every model. Blob B alternates 0.5 and 2.5, so it holds the best single model, with block Sharpes 1.5 in every block. A is chosen: score 1.0 − 0.0507 − 0.0816 ≈ 0.87 against 1.5 − 1.014 − 0 ≈ 0.49
+  - (done) `choose_cluster`, stable in time (the gate): blob A against blob C, where every model has net Sharpe 3.0 and block Sharpes 3.2, 3.2, 3.2, −0.01. C's score would be 3.0 − 0 − 1.6 ≈ 1.4, higher than A's, but it loses money in block 4, so A is chosen
+  - (done) `choose_cluster`, stable in time (the penalty): blob A against blob D, where every model has net Sharpe 1.2 and block Sharpes 0.2, 2.2, 0.2, 2.2. All blocks are positive, but D's score is 1.2 − 0 − 1.15 ≈ 0.05, so A is chosen. Without the time std, D would win (1.2 against 0.95)
+  - (done) `choose_cluster`: with `min_cluster_size` 37 the result is `None`; with a NaN block Sharpe for every model of A (flat in that block), A's worst block is 0 and A can't be chosen
+  - (done) `pick_set`: on blob A, 5 different models, all from the blob, and spread out: together they cover at least half of the blob's range in each parameter
+  - (done) `set_weights`: correlations A-B 0.9, A-C 0.5, B-C 0.5 give averages 0.7, 0.7, 0.5 and weights 0.294, 0.294, 0.412
+  - (done) `combine`: two models at 0.5 each, one flat, one +10%: the set ends at +5%
+  - (done) `close_out`: a chunk that ends long pays one exit cost on the last bar; one that ends flat pays nothing
+  - (done) `passes_oos`: IS 3 → OOS 1 fails, IS 2 → OOS 1.2 passes, IS -1 → OOS 0.5 fails, OOS NaN fails
+  - (done) `run_round` (`test_run.py`): on the rising prices of the example above, k = 2, 3 models, weights add up to 1, the dates come from chunks 1, 2, 3, and the set passes
+- [x] Test (no lookahead): changing prices in the live chunk changes nothing; changing the OOS chunk can change `passed`, but never the set or its weights
+- [x] Stage `rolling_choose`: for each walk-forward, save `reports/rolling/choices_<sma|rsi>_<tf>.csv` (one row per round) and `sets_<sma|rsi>_<tf>.csv` (one row per model per round)
+- [x] Charts (`plotting/rolling.py`):
   - The set's parameters against round, for example `fast` and `slow` for SMA, with the chosen cluster's centre larger than the 5 models. This shows whether the cluster moves, which is my mentor's claim
   - For the first and last round of each walk-forward: the top 10% of models as dots coloured by k-means cluster, the chosen cluster outlined and the 5 models marked. SMA: `fast` against `slow`; RSI: `buy_below` against `sell_above`, one panel per few `period` values. This shows whether the clusters are real areas (stable in space)
   - Prediction strength against k for the same rounds, with the 0.8 line and the chosen k marked; and the chosen k against round
@@ -856,8 +876,8 @@ The rules are in the table above (k-means, k by prediction strength, stable in t
   - IS and OOS net Sharpe of the set against round, with the rounds that failed marked. This shows the decay
 - [ ] **Commit** the choices before the live run, for the same reason as Step 11
 
-### Step 20: Trade the live chunks and join them (`rolling.py`, `stages/rolling_live.py`)
-- [ ] For each round: if `passed`, `combine(run_models(...), weights)` on the live chunk alone, with the set and weights from Step 19. If not, stay in cash: position 0 and return 0 on every bar
+### Step 20: Trade the live chunks and join them (`after_choose.py`, `rolling.py`, `stages/rolling_live.py`)
+- [ ] For each round: if `passed`, `combine(run_chosen_models(...), weights)` on the live chunk alone, with the set and weights from Step 19. If not, stay in cash: position 0 and return 0 on every bar
 - [ ] `join_live(results)`: `pd.concat` the live chunks in order, then recompute `equity_gross` and `equity_net` as `(1 + returns).cumprod()` over the whole joined series
 - [ ] Test with two hand chunks: the joined equity is the product of the two, and a cash chunk keeps equity flat
 - [ ] Buy & Hold: one run over the whole live span (first live bar to the last bar of 2024), same costs
