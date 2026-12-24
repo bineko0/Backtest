@@ -237,21 +237,44 @@ Chunks are counted back from the last bar, so the last chunk ends on 2024-12-31.
 - Each model's signal is computed once on the full history; then each chunk is backtested alone, starting flat.
 - Each chunk is cut into 4 time blocks (b1-b4) to measure stability in time.
 
-**3. IS: choose the most stable cluster**
-1. Drop models with too few round trips (`15m`: 3, `30m`: 3, `1h`: 4), then keep the top 10% by net Sharpe.
-2. Scale each parameter to 0-1 by its range, so all parameters count equally.
-3. Choose k (2 to 12) by prediction strength:
-   - Split the models at random into halves X and Y.
-   - Group Y by X's k-means centres, and group Y by its own k-means.
-   - Prediction strength = share of pairs grouped together by Y's own k-means that X's centres also keep together (worst cluster, averaged over 5 splits).
-   - Choose the **largest** k with prediction strength ≥ 0.8. If no k passes, stay in cash.
-4. Run k-means with that k on the top 10% → k clusters.
-5. Keep only clusters with ≥ 25 models whose average net Sharpe is > 0 in all 4 blocks. Score each one:
+**3. IS: choose 5 models from the most stable cluster**
+
+Four tasks, in order: **prepare the points → choose k → choose the cluster → choose 5 models.**
+
+**3.1 Prepare the points**
+
+Goal: keep only good models, each as a point in parameter space.
+1. Drop models with too few round trips (`15m`: 3, `30m`: 3, `1h`: 4).
+2. Keep the top 10% by net Sharpe.
+3. Scale each parameter to 0-1 by its range, so `slow` (range 197) doesn't count twice as much as `fast` (range 98).
+
+**3.2 Choose k (how many clusters)**
+
+Goal: the largest k at which the clusters are real areas, not random cuts. For each k from 2 to 12:
+1. Split the points at random into two halves, X and Y.
+2. Run k-means on X → k centres. Group Y's points by their nearest X centre.
+3. Run k-means on Y itself → Y's own groups.
+4. In each of Y's own groups, measure the share of point pairs that X's centres also keep together. Keep the worst group's share.
+5. Repeat steps 1-4 with 5 random splits and average → the prediction strength of k.
+
+Choose the **largest** k with prediction strength ≥ 0.8. If no k passes, stay in cash.
+
+**3.3 Choose the cluster**
+
+Goal: the cluster that is most stable in space (its models are similarly good) and in time (it is good in every block).
+1. Run k-means with the chosen k on the points → k clusters.
+2. Drop clusters with fewer than 25 models, and clusters whose average net Sharpe is ≤ 0 in any of the 4 blocks.
+3. Score each cluster that is left: **score = mean − std_space − std_time**
    - mean = average net Sharpe of its models
    - std_space = std of net Sharpe across its models
    - std_time = std of its 4 block averages
-   - **score = mean − std_space − std_time** → the highest score wins. If no cluster is left, stay in cash.
-6. Run k-means with k = 5 inside the chosen cluster and take the model nearest each centre → 5 models spread over the cluster.
+4. Choose the highest score. If no cluster is left, stay in cash.
+
+**3.4 Choose 5 models**
+
+Goal: 5 models spread over the cluster, not 5 copies of the best one.
+1. Run k-means with k = 5 inside the chosen cluster → 5 centres.
+2. For each centre, take the nearest model.
 
 **4. Weights (on IS)**
 - weight ∝ 1 / (average correlation of the model's IS daily net returns with the other 4), floor 0.1, scaled to sum to 1. Less correlated → more weight.
