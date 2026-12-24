@@ -1,4 +1,4 @@
-## 2026-12-16 (Day 1)
+## 2026-12-16 (Day 1: explore + setup data)
 
 **Explored** ([notes on Notion](https://kindly-iridium-dc7.notion.site/c-Long-Intern-4382f45cc53e8011969ec2a3af6e66bd))
 - Quantitative strategies and their 4 main types
@@ -16,7 +16,7 @@
 **Next**
 - Explore the SMA crossover and RSI signals: how each one is calculated and when it says to buy or sell
 
-## 2026-12-17 (Day 2)
+## 2026-12-17 (Day 2: SMA/RSIS + reload Binance)
 
 **Explored**
 - **SMA and RSI:** calculated by hand on a small sample to understand how they work.
@@ -40,7 +40,7 @@ First tried SMA 20/50 on daily data. It gave only 75 signals over 2015-2024, abo
 **Next**
 - Finish RSI, then start the backtest engine
 
-## 2026-12-18 (Day 3)
+## 2026-12-18 (Day 3: engine + metric)
 
 **Explored**
 - **Default indicator settings:** RSI 14, ATR 14, Bollinger Bands 20, and SMA pairs 20/50, 34/89 and 50/200.
@@ -66,7 +66,7 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
 - Plot equity (strategy gross, strategy net, Buy & Hold) with drawdown below it
 - Run SMA 20/50, RSI 14/30/70 and Buy & Hold on the train period with the same dates and costs, and compare shift 0 with shift 1
 
-## 2026-12-19 (Day 4)
+## 2026-12-19 (Day 4: config, main + plot)
 
 **Done**
 
@@ -77,7 +77,7 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
    - **Backtest** ([backtest.py](../src/stages/backtest.py)): loads prices → generates the signal → sets the cost → runs the engine, which derives the position and the result → extracts the trades → saves both to CSV → prints a summary. It does the same for Buy & Hold as the benchmark.
    - **Plot** ([plot.py](../src/stages/plot.py)): draws the signal chart and the equity chart.
 
-## 2026-12-21 (Day 5)
+## 2026-12-21 (Day 5: sweep, heatmap, score)
 
 **Done**
 
@@ -99,7 +99,7 @@ Finished RSI, then built the backtest engine. This covers the engine and metrics
    - **Black cells:** no valid model, or fewer than 15 round trips, which is too few to trust.
    - **Trial run:** worked on smaller tables (SMA on 4h and 1d, RSI on 4h). The final figures need the full sweep.
 
-## 2026-12-22 (Day 6)
+## 2026-12-22 (Day 6: choose, final + begin )
 
 **Explored**
 - **Ways to find a stable cluster:** spatial smoothing, k-means clustering, and an explicit penalty on neighbouring models.
@@ -148,7 +148,7 @@ Pick the best model on the train period, then run it once on the test period.
 2. **Cleanup:** removed the files that only Case 1 needed.
 
 
-## 2026-12-23 (Day 7)
+## 2026-12-23 (Day 7: sweep chunks, run all models)
 
 **Explored**
 - **What "stable" means:** my mentor asked for the most stable area, not the best metric. My working definition: a cluster is stable in **space** (the good models form a real area of the matrix and are similarly good) and in **time** (the area makes money all through the IS chunk, not in one lucky stretch).
@@ -193,3 +193,82 @@ So far (not committed yet): added scikit-learn, removed the Case 1 window scorin
 - Run the full rolling sweep (about 2.5 hours)
 - Finish Step 19: choose the cluster, pick the 5 models, weights, OOS filter
 - Send my mentor the open questions in PLAN.md section 7
+
+Day 8:
+1. Choose_cluster: cluster with highest score (score = mean sharpe_net - std_space - std_time)
+2. Pick set of 5 models from best cluster. Using 5-mean cluster
+3. Set weight => combine
+4. Edit cost => run
+5. Check pass_oos
+
+## Plan: Case 2 (Rolling Update)
+
+Choose models again and again, each time on recent data only. Each round uses 3 chunks in a row: **IS** (choose a set of models) → **OOS** (check it has not decayed) → **live** (trade it). Only live results count.
+
+**1. Setup**
+- Period: 2018-08-01 to 2024-12-31
+- Timeframes: `15m`, `30m`, `1h` (`4h` and `1d` have too few bars for one round)
+- Chunk size: 10,000 bars
+- SMA: `fast` 2-100 × `slow` 3-200, with `fast` < `slow` → 14,751 models
+- RSI: `period` 2-30 × `buy_below` 10-40 × `sell_above` 60-90 → 27,869 models
+
+**2. Chunks**
+
+Chunks are counted back from the last bar, so the last chunk ends on 2024-12-31. The leftover bars at the start are not used. Rounds = chunks − 2 (round 1: IS chunk 1, OOS chunk 2, live chunk 3; each next round moves one chunk forward).
+
+`15m`: 225,120 bars → 22 chunks, 20 rounds
+
+| Unused | Chunk 1 | Chunk 2 | ... | Chunk 22 |
+|---|---|---|---|---|
+| 0 – 5,119 | 5,120 – 15,119 | 15,120 – 25,119 | ... | 215,120 – 225,119 |
+
+`30m`: 112,560 bars → 11 chunks, 9 rounds
+
+| Unused | Chunk 1 | Chunk 2 | ... | Chunk 11 |
+|---|---|---|---|---|
+| 0 – 2,559 | 2,560 – 12,559 | 12,560 – 22,559 | ... | 102,560 – 112,559 |
+
+`1h`: 56,280 bars → 5 chunks, 3 rounds
+
+| Unused | Chunk 1 | Chunk 2 | ... | Chunk 5 |
+|---|---|---|---|---|
+| 0 – 6,279 | 6,280 – 16,279 | 16,280 – 26,279 | ... | 46,280 – 56,279 |
+
+- Each model's signal is computed once on the full history; then each chunk is backtested alone, starting flat.
+- Each chunk is cut into 4 time blocks (b1-b4) to measure stability in time.
+
+**3. IS: choose the most stable cluster**
+1. Drop models with too few round trips (`15m`: 3, `30m`: 3, `1h`: 4), then keep the top 10% by net Sharpe.
+2. Scale each parameter to 0-1 by its range, so all parameters count equally.
+3. Choose k (2 to 12) by prediction strength:
+   - Split the models at random into halves X and Y.
+   - Group Y by X's k-means centres, and group Y by its own k-means.
+   - Prediction strength = share of pairs grouped together by Y's own k-means that X's centres also keep together (worst cluster, averaged over 5 splits).
+   - Choose the **largest** k with prediction strength ≥ 0.8. If no k passes, stay in cash.
+4. Run k-means with that k on the top 10% → k clusters.
+5. Keep only clusters with ≥ 25 models whose average net Sharpe is > 0 in all 4 blocks. Score each one:
+   - mean = average net Sharpe of its models
+   - std_space = std of net Sharpe across its models
+   - std_time = std of its 4 block averages
+   - **score = mean − std_space − std_time** → the highest score wins. If no cluster is left, stay in cash.
+6. Run k-means with k = 5 inside the chosen cluster and take the model nearest each centre → 5 models spread over the cluster.
+
+**4. Weights (on IS)**
+- weight ∝ 1 / (average correlation of the model's IS daily net returns with the other 4), floor 0.1, scaled to sum to 1. Less correlated → more weight.
+- Correlation only sets weights; it doesn't choose the cluster.
+- Each model trades its own share of the money, with no rebalancing.
+
+**5. OOS: check for decay**
+
+Run the 5 models on OOS with the same weights. Pass to live only if:
+- IS net Sharpe > 0
+- OOS net Sharpe > 0
+- OOS net Sharpe ≥ 0.5 × IS net Sharpe
+
+Otherwise, stay in cash for that live chunk.
+
+**6. Live**
+- Trade the set that passed, unchanged.
+- Join the live chunks into one equity curve and compare with Buy & Hold on the same dates (also on 2023-2024 only, to compare with Case 1).
+
+**Exit cost (IS, OOS and live):** if a model is still long on a chunk's last bar, it pays one exit cost there, because the next chunk starts flat.
