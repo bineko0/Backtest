@@ -108,7 +108,7 @@ IS chunk    every usable model ── k-means ──> clusters of ≥ 100 models
                                 ── median IS Sharpe > 0, best first, at most 5 ──> chosen clusters
 OOS chunk   each chosen cluster ── k-means again ──> sub-clusters of ≥ 100 models
                                 ── median OOS > 0 and median IS − median OOS < 0.5 ──> winning clusters
-            each winning cluster ──> leader (nearest the centre) + partner (lowest correlation with it)
+            each winning cluster ──> leader (highest OOS Sharpe) + partner (lowest correlation with it)
                                 ──> weights: inverse volatility in the pair, equal money per winning cluster
 LIVE chunk  trade that portfolio unchanged, or stay in cash ──> the result
 ```
@@ -127,8 +127,8 @@ LIVE chunk  trade that portfolio unchanged, or stay in cash ──> the result
 4. If no sub-cluster wins in any chosen cluster, stay in cash.
 
 **Live portfolio: 2 models per winning cluster** (Step 23, decided on OOS, before live)
-1. **Candidates**: the winning cluster's models with OOS net Sharpe > 0.
-2. **Leader**: the candidate nearest the cluster's centre, which is its most typical model.
+1. **Leader**: the model with the highest OOS net Sharpe in the winning cluster.
+2. **Candidates** for the partner: the cluster's other models with OOS net Sharpe > 0.
 3. **Partner**: the candidate whose OOS daily net returns have the lowest correlation with the leader's.
 4. **Weights**: inside the pair, by inverse volatility of OOS daily net returns. Across pairs, equal money per winning cluster.
 5. Trade the portfolio on the live chunk with nothing changed (Step 25).
@@ -164,7 +164,7 @@ A had 2,100 models on IS. 100 of them had too few round trips on OOS, so A1 + A2
 
 | Model | Role | OOS net Sharpe | Correlation with the leader | Daily vol | Weight in the pair | Weight |
 |---|---|---|---|---|---|---|
-| 30/120 | leader: nearest A1's centre | 1.25 | 1 | 1.5% | (1/1.5) / (1/1.5 + 1/1.0) = 0.40 | 0.40 / 3 = 0.133 |
+| 30/120 | leader: highest OOS Sharpe in A1 | 2.10 | 1 | 1.5% | (1/1.5) / (1/1.5 + 1/1.0) = 0.40 | 0.40 / 3 = 0.133 |
 | 44/180 | partner: lowest correlation | 1.10 | 0.41 | 1.0% | 0.60 | 0.200 |
 
 B and C1 give two more pairs, so the live portfolio holds 6 models and the weights add up to 1.
@@ -188,9 +188,9 @@ The rules marked * are defaults I set where the plan didn't say. They are in sec
 | OOS points | The chosen cluster's models that are usable on the OOS chunk *. Their OOS net Sharpe is scaled by the 5th and 95th percentile of the whole OOS chunk's usable models * | The same ruler as IS: "close" means the same thing in both phases |
 | Too few to split * | If k-means leaves no sub-cluster of 100 models (fewer than 200 models, no k, or every piece too small), the chosen cluster stays whole as one sub-cluster, if it has at least 100 models | A good area isn't thrown out just because it's small |
 | Winning sub-cluster | Median OOS net Sharpe > 0 * **and** median IS − median OOS < 0.5. Both medians are over the sub-cluster's own models * | The drop is only checked downward, so doing better on OOS is fine. Without "OOS > 0", IS 0.3 → OOS -0.1 would pass while losing money. Using the same models on both chunks makes it a clean decay check |
-| Candidates | The winning cluster's models with OOS net Sharpe > 0 * | Both models of the pair must have made money on OOS. Since the median is > 0, at least half the cluster (50 or more models) qualifies |
-| Leader | The candidate nearest the centre of the winning cluster (the average point of its models, in the OOS points) * | The highest OOS Sharpe of 100 or more models is partly luck and tends to fall back in live. The model nearest the centre is the area's typical model |
-| Partner | The other candidate with the lowest correlation of OOS daily net returns with the leader * | Diversification inside a good area. A negative correlation counts as lowest |
+| Leader | The model with the **highest OOS net Sharpe** in the winning cluster | The best model of an area that held up on IS and OOS. It is chosen on OOS, so live stays clean. As the best of 100 or more models, part of its OOS Sharpe is luck: expect a lower Sharpe in live (Step 26 measures it) |
+| Partner candidates | The winning cluster's other models with OOS net Sharpe > 0 * | The least correlated model is often a weak one, so the partner must have made money on OOS too. The median is > 0, so at least half the cluster (50 or more models) qualifies |
+| Partner | The candidate with the lowest correlation of OOS daily net returns with the leader * | Diversification inside a good area. A negative correlation counts as lowest |
 | Weights in a pair | Inverse volatility of OOS daily net returns: `w ∝ 1 / std`, scaled to sum to 1 | Each model brings about the same risk: the calmer one gets more money |
 | Weights across pairs | Equal money per winning cluster * | Every area that held up counts the same |
 | How a portfolio trades | Each model trades its own weight of the money from the start of the live chunk, with no rebalancing. Portfolio equity = Σ weight × model equity | Like separate accounts: no hidden rebalancing costs |
@@ -209,7 +209,8 @@ The rules marked * are defaults I set where the plan didn't say. They are in sec
 | Chosen cluster | One of the up to 5 IS clusters kept |
 | Sub-cluster | A piece of a chosen cluster, found by clustering again on OOS |
 | Winning cluster | A sub-cluster that held up on OOS |
-| Leader, partner | The 2 models traded from a winning cluster |
+| Leader | The winning cluster's model with the highest OOS net Sharpe |
+| Partner | The candidate least correlated with the leader on OOS. Leader and partner are the 2 models traded from a winning cluster |
 | Portfolio | All pairs of one round, with their weights |
 | Walk-forward | One strategy on one timeframe, all its rounds, for example `rsi_15m` |
 
@@ -365,7 +366,6 @@ Goal of the file: *turn one chunk's models into points and split them into k-mea
 | `prediction_strength(points, k, n_splits, seed)` | moved in Step 19 |
 | `choose_k(points, k_range, threshold, n_splits)` | moved in Step 19: the largest k whose prediction strength reaches the threshold, or `None` |
 | `find_clusters(points, k_range, ps_threshold, ps_splits, min_size)` | → `(k, labels)`: `choose_k`, then k-means with that k (`n_init=10`, `random_state=0`). Points in a cluster with fewer than `min_size` points get label -1. No k: `(None, all -1)` |
-| `distance_to_centre(points, labels)` | → each point's distance to the average point of its cluster. NaN for label -1 |
 
 Hand examples, each one a test:
 
@@ -373,7 +373,6 @@ Hand examples, each one a test:
 - [ ] `sharpe_bounds`: the Sharpes 0, 1, 2, ... 20 with `[0.05, 0.95]` give (1, 19)
 - [ ] `cluster_points`, with low -2 and high 2: SMA 20/50 at Sharpe 1.0 → [0.184, 0.239, 0.75]; 90/150 at Sharpe -5 → [0.898, 0.746, 0] (clipped); 92/155 at Sharpe 3 → [0.918, 0.772, 1] (clipped). In parameters alone, 90/150 and 92/155 are 0.03 apart. With the Sharpe column they are 1.0 apart, so k-means keeps the loser out of the winner's cluster
 - [ ] `find_clusters`: three tight blobs far apart, with 150, 150 and 40 points, and `min_size` 100 → k = 3. The 40 points get -1, and the other two blobs get two different labels. With `ps_threshold` 1.01 → k `None` and every label -1
-- [ ] `distance_to_centre`: points (0, 0), (2, 0), (1, 3) in cluster 0 and (9, 9) with label -1. The centre of cluster 0 is (1, 1), so the distances are 1.414, 1.414, 2 and NaN
 - [ ] The moved tests of `scale_params`, `prediction_strength` and `choose_k` still pass
 
 ### Step 21: IS, choose up to 5 clusters (`in_sample.py`, `stages/rolling_is.py`)
@@ -405,7 +404,7 @@ Goal of the file: *OOS: split each chosen cluster again on its OOS Sharpe, and k
 
 | Function | Input → output |
 |---|---|
-| `split_on_oos(members, oos_rows, ranges, min_round_trips, rolling)` | One chosen cluster's members (parameters, `is_sharpe`) and every row of the OOS chunk → `(k, whole, members)`. Inside: the usable models of the whole OOS chunk give the Sharpe bounds (`sharpe_bounds`). The members are joined with them on the parameters, so a member with too few OOS round trips drops out. Points are made from the parameters + OOS net Sharpe, then `find_clusters`. If no sub-cluster of `min_cluster_size` is left, all members get sub 0 and `whole` is True (only if they number at least `min_cluster_size`; otherwise all get -1). The members come back with `oos_sharpe`, `sub` and `dist_centre` (`distance_to_centre`) |
+| `split_on_oos(members, oos_rows, ranges, min_round_trips, rolling)` | One chosen cluster's members (parameters, `is_sharpe`) and every row of the OOS chunk → `(k, whole, members)`. Inside: the usable models of the whole OOS chunk give the Sharpe bounds (`sharpe_bounds`). The members are joined with them on the parameters, so a member with too few OOS round trips drops out. Points are made from the parameters + OOS net Sharpe, then `find_clusters`. If no sub-cluster of `min_cluster_size` is left, all members get sub 0 and `whole` is True (only if they number at least `min_cluster_size`; otherwise all get -1). The members come back with `oos_sharpe` and `sub` |
 | `judge_subclusters(members, max_drop)` | → one row per sub-cluster (sub ≥ 0): `sub`, `size`, `median_is`, `median_oos`, `drop` = median_is − median_oos, `won` = median_oos > 0 and drop < max_drop |
 | `oos_round(is_members, oos_rows, ranges, min_round_trips, rolling)` | One round's IS members → `(members, clusters)` for every chosen cluster of the round, with a `parent` column (the IS cluster). `clusters` also has `k` and `whole`. Both are empty, with their columns, if the round has no chosen cluster |
 
@@ -429,21 +428,21 @@ Goal of the file: *OOS: split each chosen cluster again on its OOS Sharpe, and k
 
 ### Step 23: The live portfolio, chosen on OOS (`pairs.py`, `portfolio.py`, `stages/rolling_pairs.py`)
 
-Goal of the file: *choose the live portfolio from OOS: a leader and its least correlated partner in each winning cluster, weighted by inverse volatility, with equal money per winning cluster.*
+Goal of the file: *choose the live portfolio from OOS: in each winning cluster, the model with the highest OOS Sharpe and its least correlated partner, weighted by inverse volatility, with equal money per winning cluster.*
 
 | Function | Input → output |
 |---|---|
 | `portfolio.daily_net_returns(strategy, prices, start, end, cost_rate)` | → `daily_returns(run_on_chunk(...)["equity_net"])`. It is defined at the top of a module, so `run_parallel` can send it to other processes |
-| `pick_leader(candidates)` | Candidates (OOS net Sharpe > 0) → the index of the one with the smallest `dist_centre` |
+| `pick_leader(members)` | One winning cluster's members → the index of the one with the highest `oos_sharpe` (a tie goes to the first, as `idxmax` does) |
 | `pick_partner(returns, leader)` | OOS daily net returns, one column per candidate → the column (not the leader's) with the lowest correlation with the leader's |
 | `inverse_vol_weights(returns)` | The leader's and partner's OOS daily net returns → weights ∝ 1 / std, summing to 1 |
-| `make_portfolio(members, clusters, prices, start, end, model_class, params, cost_rate, n_jobs)` | One round's OOS files and the OOS chunk's dates → one row per model of the portfolio: `parent`, `sub`, `role` (leader or partner), the parameters, `oos_sharpe`, `oos_vol` (std of daily net returns), `corr` (with the leader; 1 for the leader), `weight`. For each winning cluster: candidates → leader → all candidates rerun on OOS in one `run_parallel` call → partner → pair weights ÷ number of winning clusters. Empty, with its columns, if no cluster won |
+| `make_portfolio(members, clusters, prices, start, end, model_class, params, cost_rate, n_jobs)` | One round's OOS files and the OOS chunk's dates → one row per model of the portfolio: `parent`, `sub`, `role` (leader or partner), the parameters, `oos_sharpe`, `oos_vol` (std of daily net returns), `corr` (with the leader; 1 for the leader), `weight`. For each winning cluster: leader (`pick_leader`) → candidates (the other members with `oos_sharpe` > 0) → the leader and all candidates rerun on OOS in one `run_parallel` call → partner → pair weights ÷ number of winning clusters. Empty, with its columns, if no cluster won |
 
-- [ ] `pick_leader`: candidates with (`dist_centre`, OOS Sharpe) = (0.05, -0.2), (0.10, 0.8), (0.30, 1.9). The first is nearest but has lost money, so it isn't a candidate. The leader is the second, not the best Sharpe (1.9)
+- [ ] `pick_leader`: members with `oos_sharpe` 0.8, 1.9, -0.2, 1.4 → the second (1.9). With 1.9 twice, the first of the two
 - [ ] `pick_partner`: leader returns [1, 2, 3, 4]; candidates C1 = [2, 4, 6, 8] (correlation 1), C2 = [4, 3, 2, 1] (correlation -1), C3 = [1, 3, 2, 4] (correlation 4 / 5 = 0.8) → C2
 - [ ] `inverse_vol_weights`: leader [0.02, -0.02, 0.02, -0.02] and partner [0.01, -0.01, 0.01, -0.01]. The leader's std is twice the partner's, so the weights are 1/3 and 2/3
 - [ ] `daily_net_returns` equals `daily_returns` of `run_on_chunk` on the same chunk
-- [ ] `make_portfolio` on made-up prices, with OOS tables written by hand (two winning clusters, one losing): 4 rows, a leader and a partner from each winning cluster and none from the losing one, the weights add up to 1, and in each pair they are ∝ 1 / `oos_vol`. A round with no winner gives an empty table with its columns
+- [ ] `make_portfolio` on made-up prices, with OOS tables written by hand (two winning clusters, one losing): 4 rows, a leader and a partner from each winning cluster and none from the losing one, each leader has its cluster's highest `oos_sharpe`, the weights add up to 1, and in each pair they are ∝ 1 / `oos_vol`. A round with no winner gives an empty table with its columns
 - [ ] Test (no lookahead): changing prices after the OOS chunk changes nothing in `make_portfolio`'s result
 - [ ] Stage `rolling_pairs`, `run(cfg)`: for each timeframe, load prices, then make chunks and rounds as `rolling_sweep` does. Stop with an error if the OOS files have a round that these chunks don't (rerun the stages from `rolling_is`). For each strategy and round, call `make_portfolio` with the OOS chunk's dates, `STRATEGIES[name]`, `list(cfg["sweep"][name])` and `cfg["sweep"]["n_jobs"]`, and add `round`. Save `portfolio_<walk>.csv`. In `main.py`, not in `all`
 - [ ] Time one round first. A winning cluster can have 1,000 candidates, and a round can have 10 or more winning clusters
@@ -523,7 +522,7 @@ Case 1 on 2023-2024, for comparison: SMA chosen 1.70, RSI chosen 1.81, Buy & Hol
   - Prediction strength doesn't fall steadily with k. On chunk 1 of SMA `15m`, k = 7 to 11 fail but k = 12 passes. Does the chosen k jump between rounds? (k in `is_clusters_`)
   - How do the sub-clusters' medians move from IS to OOS? How many win because OOS was better? (`medians_<walk>.png`)
   - How much does the portfolio's Sharpe fall from OOS to live? That fall is the overfitting bias of the choice, measured directly (`live_decay_<walk>.png`)
-  - Are leader and partner really different? How low is the partner's correlation inside one area? (`corr` in `portfolio_`)
+  - Are leader and partner really different? How low is the partner's correlation inside one area? How far does each one's Sharpe fall from OOS to live? (`corr` and `oos_sharpe` in `portfolio_`; each model's Sharpe on the live chunk is in `sweeps/`)
   - Does the chosen area move from round to round, or jump around at random? (`portfolio_params_<walk>.png`)
   - How many models does a live portfolio hold, and what do the switches cost? (`n_models`, `round_trips`, and `cum_gross` against `cum_net` in `live_summary.csv`)
   - Many short chunks (`15m`) or few long ones (`1h`): which works better, and is it the chunk length or the timeframe?
@@ -570,7 +569,6 @@ If my mentor wants Phase 1 handed in on 26 Dec, Step 13 comes before any Case 2 
 
 1. Is Case 2 expected by 26 Dec, or can it come after Phase 1?
 2. Do my defaults (marked * in section 4.4) match what you meant? Especially:
-   - The leader is the model nearest the winning cluster's centre, not the one with the highest OOS Sharpe
    - The partner comes from the same winning cluster and must have made money on OOS
    - Weights: inverse volatility inside a pair, equal money per winning cluster
    - Net Sharpe is scaled by the 5th and 95th percentile of the chunk, not by its min and max
@@ -604,7 +602,7 @@ Case 2:
 20. Why cluster again on OOS instead of judging the whole chosen cluster?
 21. Why compare a sub-cluster's OOS median with its own IS median, not its parent's?
 22. A sub-cluster did better on OOS than on IS. Why keep it?
-23. Why is the leader the model nearest the centre, not the best one?
+23. I said: choose the most stable area, not the best metric. Why is the leader the best model on OOS? Will its live Sharpe be as high?
 24. Why pick the partner by lowest correlation? What if the correlation is negative?
 25. Why inverse volatility?
 26. How many models can a live portfolio hold, and what do the switches cost?
