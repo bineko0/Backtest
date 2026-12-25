@@ -2,6 +2,12 @@
 import numpy as np
 from sklearn.cluster import KMeans
 
+from sweep import drop_rare_models
+
+def usable_models(chunk_rows, min_round_trips):
+    """The models of one chunk with enough round trips and a net Sharpe (may <0)"""
+    return drop_rare_models(chunk_rows, min_round_trips).dropna(subset=["sharpe_net"])
+
 
 def scale_params(table, ranges):
     """Each parameter to 0-1 by its range"""
@@ -12,6 +18,18 @@ def scale_params(table, ranges):
     #          20   50  ...              [0.2041, 0.2386],
     #          22   50  ...              [0.1837, 0.2893]]
     #          20   60
+
+
+def sharpe_bounds(sharpe, quantiles):
+    """The net Sharpes that become 0 and 1: two quantiles of the chunks's usable models"""
+    low, high = sharpe.quantile(quantiles)
+    return low, high
+
+
+def cluster_points(table, sharpe, ranges, low, high):
+    """One point per model: its scaled parameters, then its scaled net Sharpe"""
+    scaled = ((sharpe - low)/(high-low)).clip(0,1)
+    return np.column_stack([scale_params(table, ranges), scaled])
 
 
 def prediction_strength(points, k, n_splits, seed=0):
@@ -51,3 +69,13 @@ def choose_k(points, k_range, threshold, n_splits):
     ks = [k for k in range(first, last + 1) if k <= len(points) // 2]       # each half of points > k
     passing = [k for k in ks if prediction_strength(points, k, n_splits) >= threshold]
     return max(passing) if passing else None
+
+
+def find_clusters(points, k_range, ps_threshold, ps_splits, min_size):
+    """Choose k, split points with k-means, and label small cluster -1"""
+    k = choose_k(points, k_range, ps_threshold, ps_splits)
+    if k is None:
+        return None, np.full(len(points), -1)
+    labels = KMeans(n_clusters=k, n_init=10, random_state=0).fit_predict(points)            # labels = [0, 1, 2, 1, ...]
+    sizes = np.bincount(labels)                                                             # sizes[labels] = [150, 40, 150, 40, ...]     counts models in each cluster
+    return k, np.where(sizes[labels] >= min_size, labels, -1)                               # Keeps the label if the cluster is big enough, otherwise -1

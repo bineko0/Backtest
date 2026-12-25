@@ -369,11 +369,11 @@ Goal of the file: *turn one chunk's models into points and split them into k-mea
 
 Hand examples, each one a test:
 
-- [ ] `usable_models`: rows with (round trips, net Sharpe) = (5, 1.2), (2, 3.0), (7, NaN), (3, -0.4) and `min_round_trips` 3 keep only 1.2 and -0.4
-- [ ] `sharpe_bounds`: the Sharpes 0, 1, 2, ... 20 with `[0.05, 0.95]` give (1, 19)
-- [ ] `cluster_points`, with low -2 and high 2: SMA 20/50 at Sharpe 1.0 → [0.184, 0.239, 0.75]; 90/150 at Sharpe -5 → [0.898, 0.746, 0] (clipped); 92/155 at Sharpe 3 → [0.918, 0.772, 1] (clipped). In parameters alone, 90/150 and 92/155 are 0.03 apart. With the Sharpe column they are 1.0 apart, so k-means keeps the loser out of the winner's cluster
-- [ ] `find_clusters`: three tight blobs far apart, with 150, 150 and 40 points, and `min_size` 100 → k = 3. The 40 points get -1, and the other two blobs get two different labels. With `ps_threshold` 1.01 → k `None` and every label -1
-- [ ] The moved tests of `scale_params`, `prediction_strength` and `choose_k` still pass
+- [x] `usable_models`: rows with (round trips, net Sharpe) = (5, 1.2), (2, 3.0), (7, NaN), (3, -0.4) and `min_round_trips` 3 keep only 1.2 and -0.4
+- [x] `sharpe_bounds`: the Sharpes 0, 1, 2, ... 20 with `[0.05, 0.95]` give (1, 19)
+- [x] `cluster_points`, with low -2 and high 2: SMA 20/50 at Sharpe 1.0 → [0.184, 0.239, 0.75]; 90/150 at Sharpe -5 → [0.898, 0.746, 0] (clipped); 92/155 at Sharpe 3 → [0.918, 0.772, 1] (clipped). In parameters alone, 90/150 and 92/155 are 0.03 apart. With the Sharpe column they are 1.0 apart, so k-means keeps the loser out of the winner's cluster
+- [x] `find_clusters`: three tight blobs far apart, with 150, 150 and 40 points, and `min_size` 100 → k = 3. The 40 points get -1, and the other two blobs get two different labels. With `ps_threshold` 1.01 → k `None` and every label -1
+- [x] The moved tests of `scale_params`, `prediction_strength` and `choose_k` still pass
 
 ### Step 21: IS, choose up to 5 clusters (`in_sample.py`, `stages/rolling_is.py`)
 
@@ -386,16 +386,16 @@ Goal of the file: *IS: cluster the usable models of the IS chunk and choose up t
 
 Both tables always have their columns, even with no rows, so a later stage can filter them by round.
 
-- [ ] `rank_clusters`: labels [0, 0, 0, 1, 1, 1, 2, 2, -1] with Sharpes [1.0, 1.2, 0.8, 0.3, 0.5, 0.4, -0.2, -0.1, 5.0] give cluster 0: 3 models, median 1.0; cluster 1: 3 models, median 0.4; cluster 2: 2 models, median -0.15. The -1 model is ignored, even with Sharpe 5.0. With `max_chosen` 5, clusters 0 and 1 are chosen (2's median is ≤ 0). With `max_chosen` 1, only cluster 0
-- [ ] `choose_clusters` on four blobs of SMA models with 10 round trips each, `k_range` [4, 4] so the test is about the ranking and not about k, `min_cluster_size` 100:
+- [x] `rank_clusters`: labels [0, 0, 0, 1, 1, 1, 2, 2, -1] with Sharpes [1.0, 1.2, 0.8, 0.3, 0.5, 0.4, -0.2, -0.1, 5.0] give cluster 0: 3 models, median 1.0; cluster 1: 3 models, median 0.4; cluster 2: 2 models, median -0.15. The -1 model is ignored, even with Sharpe 5.0. With `max_chosen` 5, clusters 0 and 1 are chosen (2's median is ≤ 0). With `max_chosen` 1, only cluster 0
+- [x] `choose_clusters` on four blobs of SMA models with 10 round trips each, `k_range` [4, 4] so the test is about the ranking and not about k, `min_cluster_size` 100:
   - A: `fast` 10-19 × `slow` 100-111 = 120 models, Sharpe alternating 0.9 and 1.1
   - B: `fast` 60-69 × `slow` 150-161 = 120 models, Sharpe 0.4 and 0.6
   - C: `fast` 30-39 × `slow` 40-51 = 120 models, Sharpe -1.1 and -0.9
   - D: `fast` 80-84 × `slow` 180-189 = 50 models, Sharpe 3.0
 
   → `clusters` has 3 rows (A, B, C) and A and B are chosen. D's models have cluster -1: the best Sharpes, but fewer than 100 models. With `max_chosen` 1, only A. With `ps_threshold` 1.01: k is `None`, every model has cluster -1, and `clusters` is empty
-- [ ] `save.py`: `save_members(table, name)` and `load_members(name)`, for the big tables in `reports/rolling/members/`. Add `reports/rolling/members` to `.gitignore`
-- [ ] Stage `rolling_is`, `run(cfg)`: for each timeframe and strategy, load the sweep table and make the rounds with `make_rounds(table["chunk"].max())`. For each round, call `choose_clusters` on the rows with `chunk == round["is"]` and add `round` and `k`. Save `members/is_<walk>.csv` (`save_members`) and `is_clusters_<walk>.csv` (`save_rolling_rows`). Print the number of rounds with at least one chosen cluster, and the time. In `main.py`, not in `all`
+- [x] `save.py`: `save_members(table, name)` and `load_members(name)`, for the big tables in `reports/rolling/members/`. Add `reports/rolling/members` to `.gitignore`
+- [x] Stage `rolling_is`, `run(cfg)`: for each timeframe and strategy, load the sweep table and make the rounds with `make_rounds(table["chunk"].max())`. For each round, call `choose_clusters` on the rows with `chunk == round["is"]` and add `round` and `k`. Save `members/is_<walk>.csv` (`save_members`) and `is_clusters_<walk>.csv` (`save_rolling_rows`). Print the number of rounds with at least one chosen cluster, and the time. In `main.py`, not in `all`
 - [ ] Time one round of `rsi_15m` first (21,609 usable models on chunk 1). One round of SMA took about 10 s for prediction strength on chunk 1
 
 ### Step 22: OOS, keep what held up (`out_of_sample.py`, `stages/rolling_oos.py`)
