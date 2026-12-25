@@ -161,7 +161,7 @@ src/
   save.py            file names, read and write everything in reports/
   sweep.py           make the SMA and RSI models, run them on many cores (Step 14), drop rare models
   rolling.py         (Steps 17-18) chunks, rounds, every model on every chunk
-  choose.py          (Step 19) k-means: scale the parameters, choose k (prediction strength), choose the stable cluster, pick the set
+  choose.py          (Step 19, 19b) k-means on parameters + net Sharpe scaled to 0-1, choose k (prediction strength), choose the stable cluster, pick the set
                      (was score.py: Case 1's window score is deleted in Step 19, then the file renamed)
   after_choose.py    (Step 19) trade a chosen set on one chunk: rerun its models, close out the last bar, correlation weights, combine them with their weights, OOS decay check
   run.py             (Step 19) run_round: one round from IS to OOS: choose the cluster and the set, weights, decay check
@@ -618,8 +618,8 @@ These are my defaults. The ones marked * wait for my mentor's answer (section 7)
 | Timeframes * | `15m`, `30m`, `1h`. Leave out `4h` and `1d` | Fewer than 30,000 candles, so not even one round |
 | Matrices | The same as Case 1 (`sweep` block). Case 1's window is not used: k-means finds the cluster | Only the period changes, so the two cases can be compared |
 | `min_round_trips` per chunk * | `15m`: 3, `30m`: 3, `1h`: 4 | Case 1's 15 scaled to a chunk (15 × chunk days / 1,614 train days = 1, 2, 4), with a floor of 3 so a Sharpe never rests on one or two trades |
-| Models k-means sees * | The top 10% of the IS chunk by net Sharpe, after dropping rare models | A cluster of good models is what we look for. Bad models only add clusters we would never choose |
-| Where k-means puts them * | Each parameter scaled to 0-1 by its range in the `sweep` block (`fast`: (fast − 2) / 98), then k-means on the scaled parameters with the k of the next row. Net Sharpe is not a feature. `n_init=10`, `random_state=0` | Clusters are areas of the matrix. Without scaling, `slow` (range 197) spreads twice as far as `fast` (range 98), so k-means would cut the matrix mostly along `slow`. The same scale in every round. k-means starts from random centres, so a fixed seed gives the same clusters every run |
+| Models k-means sees | Every model of the IS chunk with enough round trips (rare models dropped). No top-share filter. *Changed 25 Dec after my mentor's answer: was the top 10% by IS net Sharpe (Step 19b)* | My mentor's method. A top 10% cut chooses by best metric before clustering, and its edge is arbitrary: a lucky model among poor neighbours passes it, and an area just below the cut is never seen. k-means should see all the models and separate good areas from bad ones itself |
+| Where k-means puts them | Each parameter scaled to 0-1 by its range in the `sweep` block (`fast`: (fast − 2) / 98), **plus net Sharpe scaled to 0-1 by the chunk's worst and best model** (worst 0, best 1). k-means on these columns with the k of the next row. `n_init=10`, `random_state=0`. *Changed 25 Dec: net Sharpe was not a feature (Step 19b)* | Clusters are areas of the matrix where the Sharpe is also similar: two models with close parameters but very different Sharpes are kept apart. Without scaling, `slow` (range 197) spreads twice as far as `fast` (range 98), so k-means would cut the matrix mostly along `slow`. Sharpe has no fixed range, so it is scaled by the chunk. k-means starts from random centres, so a fixed seed gives the same clusters every run |
 | How many clusters (k) * | Chosen again each round, on IS only, by **prediction strength**. Split the models at random into halves X and Y. Cluster each half with k. Group Y's models by X's centres, and check whether models that are together in Y's own clusters are also together under X's centres. Prediction strength = that share, for Y's worst cluster, averaged over 5 random splits. Try k = 2, 3, ... 12; the **largest k with prediction strength ≥ 0.8** wins | Stable in space: if an area is real, clustering half of the models finds it too. Too large a k cuts a real area in two, at a different place in each half, so the halves disagree. The largest k that still agrees gives the most detail that is still real. k = 1 always agrees, so it is not tried. 0.8 is the rule of thumb of Tibshirani & Walther (2005). Fixed seed, so the same k every run |
 | No k reaches 0.8 | No set: stay in cash for that live chunk | The good models are scattered, not in areas: no stable cluster, no trade |
 | Stable in time * | Cut the IS chunk into **4 blocks** of equal length (about 26 days each on `15m`). For each model, net Sharpe in each block, from the same chunk run. A model with no position in a block counts as 0 there. The cluster's block Sharpe = the average over its models | Stable in time: a cluster that made all its money in one block was lucky in that stretch. Averaging over the cluster's models (at least 25) makes a block's number much less noisy than one model's |
@@ -646,7 +646,6 @@ By now the 2023-2024 result of Case 1 is known, so commit these rules before the
     chunk_size: 10000           # candles per chunk
     data_frequency: [15m, 30m, 1h]
     min_round_trips: {15m: 3, 30m: 3, 1h: 4}
-    top_share: 0.10             # k-means sees the top 10% of models by IS net Sharpe
     k_range: [2, 12]            # k-means tries k = 2, 3, ... 12 each round
     ps_threshold: 0.8           # the largest k with prediction strength >= this wins, else cash
     ps_splits: 5                # random half-splits averaged in the prediction strength
@@ -732,6 +731,8 @@ One search per timeframe, not one per round. Each model's signal is computed onc
 - [x] Full run. Table sizes: SMA `15m` 14,751 × 22 = 324,522 rows, RSI `15m` 27,869 × 22 = 613,118 rows
 
 ### Step 19: Choose a set on IS, check for decay on OOS (`choose.py`, `after_choose.py`, `run.py`, `stages/rolling_choose.py`)
+
+> Changed in Step 19b (25 Dec): k-means no longer sees the top 10% on parameters only, but every model with enough round trips, on parameters and net Sharpe. The code below is the first version, kept as a record.
 
 The rules are in the table above (k-means, k by prediction strength, stable in time, the stable cluster, models in the set, weights, how a set trades, OOS filter). Each piece is a small function, so each can be tested on a hand example. The k-means functions go in `choose.py` (tests in `test_choose.py`). `close_out`, `run_chosen_models`, `set_weights`, `combine` and `passes_oos` trade the chosen set, so they go in `after_choose.py` (tests in `test_after_choose.py`). `run_round` puts one round together in its own file `run.py` (tests in `test_run.py`), so `rolling.py` stays about chunks and doesn't load scikit-learn.
 
@@ -891,6 +892,44 @@ The rules are in the table above (k-means, k by prediction strength, stable in t
   - IS and OOS net Sharpe of the set against round, with the rounds that failed marked. This shows the decay
 - [x] **Commit** the choices before the live run, for the same reason as Step 11. These are the choices from the full tables of Step 18's full run, not the trial ones committed with "Finish Step 19"
 
+### Step 19b: Cluster on parameters and Sharpe (`choose.py`, my mentor's correction, 25 Dec)
+
+My mentor's answer: on IS, k-means clusters the models **on their Sharpe**. Step 19 did it the other way: it kept the top 10% by net Sharpe first, then clustered those models on their parameters only, so k-means never saw a Sharpe. Now k-means sees every model with enough round trips, and each model's point is its parameters **and** its net Sharpe, all scaled to 0-1. The rest of Step 19 does not change: k by prediction strength, the block gate and the score, `pick_set` (still spread over the parameters only), the weights and the OOS filter.
+
+Example (`fast` range 2-100, `slow` range 3-200; the chunk's worst net Sharpe −0.5, best 1.5, so Sharpe is scaled by (s + 0.5) / 2):
+
+| Model | `fast` scaled | `slow` scaled | Net Sharpe → scaled | Point |
+|---|---|---|---|---|
+| 90/150 | 0.90 | 0.75 | −0.5 → 0.00 | [0.90, 0.75, 0.00] |
+| 92/155 | 0.92 | 0.77 | 1.5 → 1.00 | [0.92, 0.77, 1.00] |
+
+On parameters only the two models are 0.03 apart, the same area. With Sharpe they are √(0.02² + 0.02² + 1²) = 1.00 apart, so k-means can keep the losing model out of the winner's cluster.
+
+- [ ] `usable_models(slice_table, min_round_trips)` replaces `top_models`: the same first line, without the quantile cut:
+
+  ```python
+  def usable_models(slice_table, min_round_trips):
+      return drop_rare_models(slice_table, min_round_trips).dropna(subset=["sharpe_net"])
+  ```
+
+- [ ] `cluster_points(table, ranges)`: the k-means points, parameters then net Sharpe:
+
+  ```python
+  def cluster_points(table, ranges):
+      sharpe = table["sharpe_net"]
+      scaled_sharpe = (sharpe - sharpe.min()) / (sharpe.max() - sharpe.min())   # worst 0, best 1
+      return np.column_stack([scale_params(table, ranges), scaled_sharpe])
+  ```
+
+- [ ] `choose_cluster(is_rows, ranges, min_round_trips, k_range, ps_threshold, ps_splits, min_cluster_size)`: no `top_share`. It starts with `usable_models` and `cluster_points`; everything after `choose_k` is unchanged. Rename `good` to `models`: they are no longer only the good ones
+- [ ] Remove `top_share` from `setting.yaml`, `run.py`, `test_run.py` and `test_choose.py`
+- [ ] `stages/rolling_plot.py`, `recluster`: the same two calls as `choose_cluster`, or its k check fails. The cluster chart now shows every usable model, not the top 10%: change its title
+- [ ] Test `cluster_points`: rows with `fast` 2, 51, 100, `slow` 10, 15, 20 (range 10-20) and net Sharpe −0.5, 0.5, 1.5 give 3 columns, and the last one is 0, 0.5, 1
+- [ ] Rerun `test_choose.py`. The `choose_cluster` blob tests were built for points without Sharpe; if the Sharpe column splits a blob (blob B alternates 0.5 and 2.5), fix the test data and write down why
+- [ ] Rerun `rolling_choose` and `rolling_plot`. k-means now sees all ~14,751 SMA models per `15m` round instead of ~1,475, so time one round first. Compare with the Step 19 choices: k, cash rounds, where the clusters sit
+- [ ] Ask my mentor whether Sharpe should count more: it is 1 of 3 columns for SMA but only 1 of 4 for RSI
+- [ ] **Commit** the new choices before the live run of Step 20, for the same reason as Step 11
+
 ### Step 20: Trade the live chunks and join them (`live.py`, `compare.py`, `stages/rolling_live.py`)
 
 Step 19 saved each round's set, its weights and `passed`. This step trades each set on its live chunk, joins the live chunks of a walk-forward into one result, and measures it against Buy & Hold on the same dates. Nothing is chosen here: every decision is read from Step 19's files.
@@ -989,7 +1028,7 @@ New logic goes into new files, one job each. Existing files change in two places
 **Run**
 
 - [ ] Trial run on the trial tables of Steps 18-19 (`15m`, 200 models each): `python main.py rolling_live --set "rolling.data_frequency=[15m]"`. It only checks that the stage runs and the files look right. Its numbers are not the result, and no rule changes after seeing them
-- [ ] Before the real run: Step 18's full run (about 2.5 hours, so start it while you write this step's code), then `rolling_choose` and `rolling_plot` on the full tables, then Step 19's **commit** of the choices
+- [ ] Before the real run: Step 18's full run (about 2.5 hours, so start it while you write this step's code), then `rolling_choose` and `rolling_plot` on the full tables with Step 19b's clustering, then Step 19b's **commit** of the choices
 - [ ] Real run, **once**, on all 6 walk-forwards, like the test run of Case 1 in Step 12
 - [ ] Check: Buy & Hold on 2023-2024 is close to Case 1's net Sharpe of 2.02. It is the same market; only the timeframe and one entry cost differ
 - [ ] Write the live result in the log, then **commit** it with the files in `reports/rolling/`
@@ -1066,7 +1105,7 @@ From my mentor's messages. They said IS/OOS and Monte Carlo are needed to reduce
 ### Questions for my mentor
 
 1. ~~Is "average − standard deviation of net Sharpe in a window" a good way to find a stable cluster?~~ Answered 22 Dec: my mentor usually uses k-means, and other methods are fine to try. They choose by stable cluster, then take 5-10 models from it, weighted by the correlations of the strategies in the cluster. Still open, with my default in brackets:
-   - k-means on which models and which features? (the top 10% by IS net Sharpe, on their parameters scaled to 0-1; net Sharpe is not a feature)
+   - ~~k-means on which models and which features?~~ Answered 25 Dec: on IS, cluster the models on Sharpe, not the top models on their parameters. My default had been the top 10% by IS net Sharpe, on parameters only. Now: every model with enough round trips, on its parameters and net Sharpe, all scaled to 0-1 (Step 19b). Still open: should Sharpe count more than one parameter? (no: one column, like each parameter)
    - How do you choose k? (each round on IS, by prediction strength: the largest k from 2 to 12 whose clusters two random halves of the models agree on at least 80% of the time; none: cash)
    - What makes a cluster "stable"? (stable in space and in time. Time: the IS chunk cut into 4 blocks; the cluster's average net Sharpe must be above 0 in every block)
    - Which cluster is "stable"? (among clusters of at least 25 models that pass the block gate: the highest average − std across models − std across blocks, of net Sharpe)
