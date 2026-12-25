@@ -729,7 +729,7 @@ One search per timeframe, not one per round. Each model's signal is computed onc
   | `30m` (half the bars of `15m`) | | (18 + 72) / 2 ≈ 45 min |
   | `1h` (a quarter) | | (18 + 72) / 4 ≈ 23 min |
   | All 6 tables | | ≈ 2.5 hours |
-- [ ] Full run. Table sizes: SMA `15m` 14,751 × 22 = 324,522 rows, RSI `15m` 27,869 × 22 = 613,118 rows
+- [x] Full run. Table sizes: SMA `15m` 14,751 × 22 = 324,522 rows, RSI `15m` 27,869 × 22 = 613,118 rows
 
 ### Step 19: Choose a set on IS, check for decay on OOS (`choose.py`, `after_choose.py`, `run.py`, `stages/rolling_choose.py`)
 
@@ -889,7 +889,7 @@ The rules are in the table above (k-means, k by prediction strength, stable in t
   - Prediction strength against k for the same rounds, with the 0.8 line and the chosen k marked; and the chosen k against round
   - The chosen cluster's 4 block Sharpes against round, as a small grid. This shows whether it is stable in time inside IS
   - IS and OOS net Sharpe of the set against round, with the rounds that failed marked. This shows the decay
-- [ ] **Commit** the choices before the live run, for the same reason as Step 11. These are the choices from the full tables of Step 18's full run, not the trial ones committed with "Finish Step 19"
+- [x] **Commit** the choices before the live run, for the same reason as Step 11. These are the choices from the full tables of Step 18's full run, not the trial ones committed with "Finish Step 19"
 
 ### Step 20: Trade the live chunks and join them (`live.py`, `compare.py`, `stages/rolling_live.py`)
 
