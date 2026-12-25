@@ -325,12 +325,12 @@ Code that only the old method uses is deleted. Functions the new method reuses m
 | `tests/` | `test_choose.py` becomes `test_clustering.py` (the tests of the moved functions). `test_after_choose.py` becomes `test_portfolio.py` (`close_out`, `combine`, and `run_chosen_models` rewritten for `run_on_chunk`). The tests of everything deleted go, including `test_run.py` and the block test in `test_rolling.py` | |
 | `reports/rolling/` | `choices_*`, `sets_*` and `figures/` of the old trial | deleted. `sweeps/` stays |
 
-- [ ] Before deleting a function, search for its name to see what still uses it
-- [ ] Move and delete as in the table. `main.py` loses `rolling_choose` and `rolling_plot`. `rolling_sweep` no longer passes `n_blocks`. `test_live.py` imports `combine` from `portfolio`
-- [ ] Every file in `src/`, `src/plotting/` and `src/stages/` starts with a one-line docstring that says its goal. Missing now: `costs.py`, `data_loader.py`, `engine.py`, `live.py`, `metrics.py`, `strategies.py`, `sweep.py`
-- [ ] A search for `top_models`, `choose_cluster`, `pick_set`, `set_weights`, `passes_oos`, `run_round`, `after_choose`, `n_blocks` and `sharpe_net_b` in `src/`, `tests/` and `main.py` finds nothing
-- [ ] `pytest` passes. **Commit** "Remove the old Case 2 method"
-- [ ] Replace the `rolling` block in `setting.yaml`:
+- [x] Before deleting a function, search for its name to see what still uses it
+- [x] Move and delete as in the table. `main.py` loses `rolling_choose` and `rolling_plot`. `rolling_sweep` no longer passes `n_blocks`. `test_live.py` imports `combine` from `portfolio`
+- [x] Every file in `src/`, `src/plotting/` and `src/stages/` starts with a one-line docstring that says its goal. Missing now: `costs.py`, `data_loader.py`, `engine.py`, `live.py`, `metrics.py`, `strategies.py`, `sweep.py`
+- [x] A search for `top_models`, `choose_cluster`, `pick_set`, `set_weights`, `passes_oos`, `run_round`, `after_choose`, `n_blocks` and `sharpe_net_b` in `src/`, `tests/` and `main.py` finds nothing
+- [x] `pytest` passes. **Commit** "Remove the old Case 2 method"
+- [x] Replace the `rolling` block in `setting.yaml`:
 
   ```yaml
   rolling:                      # Case 2: rolling update, chunks counted back from the last candle
@@ -349,9 +349,9 @@ Code that only the old method uses is deleted. Functions the new method reuses m
   ```
 
   The matrices are read from the `sweep` block. Their first and last values also scale the parameters.
-- [ ] `test_config.py`, rewrite `test_rolling_block_is_valid`: every timeframe has a `min_round_trips`; `k_range` starts at 2 or more; `0 < ps_threshold <= 1`; `0 <= sharpe_scale[0] < sharpe_scale[1] <= 1`; `min_cluster_size >= 2`; `max_chosen >= 1`; `max_drop > 0`; none of the old keys (`top_share`, `n_blocks`, `n_models`, `min_avg_corr`, `oos_min_sharpe`, `oos_min_ratio`) is left, so no old code can use them by mistake
+- [x] `test_config.py`, rewrite `test_rolling_block_is_valid`: every timeframe has a `min_round_trips`; `k_range` starts at 2 or more; `0 < ps_threshold <= 1`; `0 <= sharpe_scale[0] < sharpe_scale[1] <= 1`; `min_cluster_size >= 2`; `max_chosen >= 1`; `max_drop > 0`; none of the old keys (`top_share`, `n_blocks`, `n_models`, `min_avg_corr`, `oos_min_sharpe`, `oos_min_ratio`) is left, so no old code can use them by mistake
 - [ ] README: the structure and the Case 2 stages
-- [ ] **Commit** "Rules of the rolling update" (`setting.yaml`, `test_config.py`, `PLAN.md`) before any new stage runs. The commit time proves the rules came first
+- [x] **Commit** "Rules of the rolling update" (`setting.yaml`, `test_config.py`, `PLAN.md`) before any new stage runs. The commit time proves the rules came first
 
 ### Step 20: Models to clusters (`clustering.py`)
 

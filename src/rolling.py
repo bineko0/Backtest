@@ -34,13 +34,11 @@ def run_model_chunks(strategy, prices, chunks, cost_rate):
     # [
     #     {'fast': 19, 'slow': 49, 'chunk': 1,
     #     'cum_gross': 1.709, 'cum_net': 0.831, 'sharpe_gross': 1.86, 'sharpe_net': 1.229,
-    #     'max_dd_net': -0.446, 'buys_sells': 261, 'round_trips': 131, 'time_invested': 0.525,
-    #     'sharpe_net_b1': 2.116, 'sharpe_net_b2': 0.668, 'sharpe_net_b3': -1.305, 'sharpe_net_b4': 2.214},
+    #     'max_dd_net': -0.446, 'buys_sells': 261, 'round_trips': 131, 'time_invested': 0.525},
 
     #     {'fast': 19, 'slow': 49, 'chunk': 2,
     #     'cum_gross': 1.046, 'cum_net': 0.431, 'sharpe_gross': 1.473, 'sharpe_net': 0.861,
-    #     'max_dd_net': -0.448, 'buys_sells': 238, 'round_trips': 119, 'time_invested': 0.579,
-    #     'sharpe_net_b1': -1.491, 'sharpe_net_b2': 4.915, 'sharpe_net_b3': 1.258, 'sharpe_net_b4': -2.002},
+    #     'max_dd_net': -0.448, 'buys_sells': 238, 'round_trips': 119, 'time_invested': 0.579},
 
     #     {... 'chunk': 3 ...},
     #     {... 'chunk': 4 ...},
