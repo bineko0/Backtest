@@ -41,5 +41,5 @@ def test_rolling_block_is_valid():
     assert 0 < r["ps_threshold"] <= 1                             # prediction strength is a share
     assert r["min_cluster_size"] >= 2                             # a leader and a partner need 2 models
     assert r["max_chosen"] >= 1
-    assert r["max_drop"] > 0
+    assert 0 < r["max_drop"] < 1                                  # a share of median IS, not a Sharpe
     assert not OLD_KEYS & set(r)                                  # no key is in both: the old rules are gone

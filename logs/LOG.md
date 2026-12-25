@@ -295,3 +295,15 @@ Otherwise, stay in cash for that live chunk.
 - Join the live chunks into one equity curve and compare with Buy & Hold on the same dates (also on 2023-2024 only, to compare with Case 1).
 
 **Exit cost (IS, OOS and live):** if a model is still long on a chunk's last bar, it pays one exit cost there, because the next chunk starts flat.
+
+## 2026-12-25 (Day 9: Rolling update)
+**Done**
+1. IS phase (`choose_clusters` runs all steps)
+- Turn each model into a point: its parameters x + its IS net Sharpe y, all scaled to 0-1 (`cluster_points`)
+- Calculate the prediction strength of each k from 2 to 12 => choose the largest k with strength ≥ 0.8 (`choose_k`)
+- Run k-means with that k on all points => k clusters, drop those with fewer than 100 models (`find_clusters`)
+- Rank the clusters by the median IS net Sharpe of their models => choose up to 5 highest, median > 0 only (`rank_clusters`)
+2. OOS phase (`oos_round` runs all steps for each chosen cluster)
+- Replace y with the OOS net Sharpe, then cluster the models inside a chosen cluster again => subclusters (`split_on_oos`)
+- Compare each subcluster's median net Sharpe on IS and on OOS (`judge_subclusters`)
+- A subcluster wins if its median OOS > 0 and it lost less than 50% of its median IS. There can be several winners, or none (`judge_subclusters`)

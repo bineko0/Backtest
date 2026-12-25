@@ -55,5 +55,5 @@ rolling:                      # Case 2: rolling update, chunks counted back from
   ps_splits: 5                # random half-splits averaged in the prediction strength
   min_cluster_size: 100       # smaller clusters are dropped, on IS and on OOS
   max_chosen: 5               # IS keeps at most this many clusters, highest median first
-  max_drop: 0.5               # OOS: a sub-cluster wins if median IS - median OOS < this, and median OOS > 0
+  max_drop: 0.5               # OOS: a sub-cluster wins if it loses less than this share of its median IS, and median OOS > 0
   compare: ["2023-01-01", "2024-12-31"]     # also report the live result on these dates only

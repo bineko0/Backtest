@@ -107,7 +107,7 @@ SMA and RSI run separately on each of the 3 timeframes, so there are **6 walk-fo
 IS chunk    every usable model ── k-means ──> clusters of ≥ 100 models
                                 ── median IS Sharpe > 0, best first, at most 5 ──> chosen clusters
 OOS chunk   each chosen cluster ── k-means again ──> sub-clusters of ≥ 100 models
-                                ── median OOS > 0 and median IS − median OOS < 0.5 ──> winning clusters
+                                ── median OOS > 0 and more than half of median IS ──> winning clusters
             each winning cluster ──> leader (highest OOS Sharpe) + partner (lowest correlation with it)
                                 ──> weights: inverse volatility in the pair, equal money per winning cluster
 LIVE chunk  trade that portfolio unchanged, or stay in cash ──> the result
@@ -123,7 +123,7 @@ LIVE chunk  trade that portfolio unchanged, or stay in cash ──> the result
 **OOS: keep the areas that held up** (Step 22). For each chosen cluster:
 1. Take its models that are usable on the OOS chunk, and make each one a point again: parameters plus OOS net Sharpe.
 2. Run k-means inside the chosen cluster, with k chosen by prediction strength, and drop sub-clusters with fewer than 100 models. If none is left, the chosen cluster stays whole as one sub-cluster, as long as it has at least 100 models.
-3. A sub-cluster **wins** if its median OOS net Sharpe is > 0 **and** its median IS net Sharpe − its median OOS net Sharpe is < 0.5. Both medians are taken over the sub-cluster's own models.
+3. A sub-cluster **wins** if its median OOS net Sharpe is > 0 **and** more than half its median IS net Sharpe (IS 1.4 needs OOS above 0.7). Both medians are taken over the sub-cluster's own models.
 4. If no sub-cluster wins in any chosen cluster, stay in cash.
 
 **Live portfolio: 2 models per winning cluster** (Step 23, decided on OOS, before live)
@@ -147,15 +147,15 @@ The numbers are made up to show the rules. Take SMA on `1h`, round 1: IS = chunk
 | D | 3,000 | -0.3 | out: median ≤ 0 |
 | E | 60 | 2.5 | out: fewer than 100 models, however good |
 
-**OOS**: each chosen cluster is split again.
+**OOS**: each chosen cluster is split again. Drop = (IS − OOS) / IS, the share of its median IS that a sub-cluster lost.
 
-| Sub-cluster | Models | Median IS | Median OOS | IS − OOS | Result |
+| Sub-cluster | Models | Median IS | Median OOS | Drop | Result |
 |---|---|---|---|---|---|
-| A1 | 900 | 1.5 | 1.3 | 0.2 | **wins** |
-| A2 | 1,100 | 1.3 | 0.2 | 1.1 | out: dropped too much |
-| B (no k: kept whole) | 1,750 | 1.1 | 0.9 | 0.2 | **wins** |
-| C1 | 700 | 0.9 | 1.4 | -0.5 | **wins**: doing better on OOS is fine |
-| C2 | 650 | 0.8 | -0.1 | 0.9 | out: median OOS ≤ 0 |
+| A1 | 900 | 1.5 | 1.3 | 13% | **wins** |
+| A2 | 1,100 | 1.3 | 0.2 | 85% | out: lost more than half |
+| B (no k: kept whole) | 1,750 | 1.1 | 0.9 | 18% | **wins** |
+| C1 | 700 | 0.9 | 1.4 | -56% | **wins**: doing better on OOS is fine |
+| C2 | 650 | 0.8 | -0.1 | 113% | out: median OOS ≤ 0 |
 | C3 | 40 | | | | out: fewer than 100 models |
 
 A had 2,100 models on IS. 100 of them had too few round trips on OOS, so A1 + A2 = 2,000.
@@ -187,7 +187,7 @@ The rules marked * are defaults I set where the plan didn't say. They are in sec
 | Chosen clusters (IS) | Clusters of ≥ 100 models whose median IS net Sharpe is > 0 *, highest median first, at most 5 | The median isn't moved by a few extreme models: Sharpes 0.1, 0.2, 0.2, 0.3 and 4.0 have a mean of 0.96 but a median of 0.2. An area that loses money in its median is not a good area |
 | OOS points | The chosen cluster's models that are usable on the OOS chunk *. Their OOS net Sharpe is scaled by the 5th and 95th percentile of the whole OOS chunk's usable models * | The same ruler as IS: "close" means the same thing in both phases |
 | Too few to split * | If k-means leaves no sub-cluster of 100 models (fewer than 200 models, no k, or every piece too small), the chosen cluster stays whole as one sub-cluster, if it has at least 100 models | A good area isn't thrown out just because it's small |
-| Winning sub-cluster | Median OOS net Sharpe > 0 * **and** median IS − median OOS < 0.5. Both medians are over the sub-cluster's own models * | The drop is only checked downward, so doing better on OOS is fine. Without "OOS > 0", IS 0.3 → OOS -0.1 would pass while losing money. Using the same models on both chunks makes it a clean decay check |
+| Winning sub-cluster | Median OOS net Sharpe > 0 * **and** drop < 0.5, with drop = (median IS − median OOS) / abs(median IS): it must lose less than half, so exactly half is out. Both medians are over the sub-cluster's own models * | The drop is relative because the same gap weighs differently: losing 0.4 is 20% of an IS median of 2.0, but 80% of 0.5. It is only checked downward, so doing better on OOS is fine. A sub-cluster's own median IS can be ≤ 0 although its chosen cluster's is > 0. That is why the drop uses abs, and why "OOS > 0" is needed: IS -0.4 → OOS -0.1 is a rise, but it still loses money. Using the same models on both chunks makes it a clean decay check |
 | Leader | The model with the **highest OOS net Sharpe** in the winning cluster | The best model of an area that held up on IS and OOS. It is chosen on OOS, so live stays clean. As the best of 100 or more models, part of its OOS Sharpe is luck: expect a lower Sharpe in live (Step 26 measures it) |
 | Partner candidates | The winning cluster's other models with OOS net Sharpe > 0 * | The least correlated model is often a weak one, so the partner must have made money on OOS too. The median is > 0, so at least half the cluster (50 or more models) qualifies |
 | Partner | The candidate with the lowest correlation of OOS daily net returns with the leader * | Diversification inside a good area. A negative correlation counts as lowest |
@@ -199,6 +199,8 @@ The rules marked * are defaults I set where the plan didn't say. They are in sec
 | Reporting | All 6 walk-forwards, and each one cut to 2023-2024 | Reporting only the best walk-forward would be a choice made on live data. Case 1 can only be compared on the same dates |
 
 **The sweep tables hold every chunk's results, live chunks included.** So the rules are committed (Step 19) before any new stage runs, and no rule changes after that. Fixing a bug so the code does what a rule says is fine; changing a rule after seeing results is not.
+
+**One change after that commit, on 25 Dec:** the allowed drop is now relative (less than half of the median IS), not an absolute gap (IS − OOS < 0.5). It is the first method's OOS test again, applied to medians, but losing exactly half now fails (it used to pass). A `1h` trial of IS and OOS on a copy had already been run with the old rule, but no live chunk had been traded with this method. On that trial both rules choose the same winners.
 
 ### 4.5 Words used in this plan
 
@@ -344,7 +346,7 @@ Code that only the old method uses is deleted. Functions the new method reuses m
     ps_splits: 5                # random half-splits averaged in the prediction strength
     min_cluster_size: 100       # smaller clusters are dropped, on IS and on OOS
     max_chosen: 5               # IS keeps at most this many clusters, highest median first
-    max_drop: 0.5               # OOS: a sub-cluster wins if median IS - median OOS < this, and median OOS > 0
+    max_drop: 0.5               # OOS: a sub-cluster wins if it loses less than this share of its median IS, and median OOS > 0
     compare: ["2023-01-01", "2024-12-31"]   # also report the live result on these dates only
   ```
 
@@ -405,26 +407,28 @@ Goal of the file: *OOS: split each chosen cluster again on its OOS Sharpe, and k
 | Function | Input → output |
 |---|---|
 | `split_on_oos(members, oos_rows, ranges, min_round_trips, rolling)` | One chosen cluster's members (parameters, `is_sharpe`) and every row of the OOS chunk → `(k, whole, members)`. Inside: the usable models of the whole OOS chunk give the Sharpe bounds (`sharpe_bounds`). The members are joined with them on the parameters, so a member with too few OOS round trips drops out. Points are made from the parameters + OOS net Sharpe, then `find_clusters`. If no sub-cluster of `min_cluster_size` is left, all members get sub 0 and `whole` is True (only if they number at least `min_cluster_size`; otherwise all get -1). The members come back with `oos_sharpe` and `sub` |
-| `judge_subclusters(members, max_drop)` | → one row per sub-cluster (sub ≥ 0): `sub`, `size`, `median_is`, `median_oos`, `drop` = median_is − median_oos, `won` = median_oos > 0 and drop < max_drop |
+| `judge_subclusters(members, max_drop)` | → one row per sub-cluster (sub ≥ 0): `sub`, `size`, `median_is`, `median_oos`, `drop` = (median_is − median_oos) / abs(median_is), `won` = median_oos > 0 and drop < max_drop |
 | `oos_round(is_members, oos_rows, ranges, min_round_trips, rolling)` | One round's IS members → `(members, clusters)` for every chosen cluster of the round, with a `parent` column (the IS cluster). `clusters` also has `k` and `whole`. Both are empty, with their columns, if the round has no chosen cluster |
 
-- [ ] `judge_subclusters` with 3 models per sub-cluster and `max_drop` 0.5:
+- [x] `max_drop` is now a share: `setting.yaml` gets the comment shown in Step 19, and `test_config.py` checks `0 < max_drop < 1`. **Commit** both with this plan before `rolling_oos` runs
+- [x] `judge_subclusters` with 3 models per sub-cluster and `max_drop` 0.5:
 
   | Sub | IS Sharpes | OOS Sharpes | Median IS | Median OOS | Drop | `won` |
   |---|---|---|---|---|---|---|
-  | 0 | 1.3, 1.5, 1.6 | 1.2, 1.3, 1.5 | 1.5 | 1.3 | 0.2 | True |
-  | 1 | 1.2, 1.3, 1.4 | 0.1, 0.2, 0.4 | 1.3 | 0.2 | 1.1 | False |
-  | 2 | 0.7, 0.8, 0.9 | 1.4, 1.5, 1.6 | 0.8 | 1.5 | -0.7 | True |
-  | 3 | 0.2, 0.3, 0.4 | -0.2, -0.1, 0.0 | 0.3 | -0.1 | 0.4 | False |
+  | 0 | 1.3, 1.5, 1.6 | 1.2, 1.3, 1.5 | 1.5 | 1.3 | 0.2 / 1.5 = 0.13 | True |
+  | 1 | 1.2, 1.3, 1.4 | 0.1, 0.2, 0.4 | 1.3 | 0.2 | 1.1 / 1.3 = 0.85 | False |
+  | 2 | 0.7, 0.8, 0.9 | 1.4, 1.5, 1.6 | 0.8 | 1.5 | -0.7 / 0.8 = -0.88 | True |
+  | 3 | 0.2, 0.3, 0.4 | -0.2, -0.1, 0.0 | 0.3 | -0.1 | 0.4 / 0.3 = 1.33 | False |
 
-  Members with sub -1 are ignored. A drop of exactly 0.5 loses: the rule is strictly below
-- [ ] `split_on_oos`, with `k_range` [2, 2] where the test is about the split:
+  Members with sub -1 are ignored
+- [x] `judge_subclusters`, the drop is a share of the median IS: 1.5 → 0.8 wins (47%), 1.5 → 0.75 loses (exactly half is out), 0.6 → 0.2 loses (only 0.4 lower, but 67%), -0.2 → 0.5 wins (it rose), -0.4 → -0.1 loses (it rose, but OOS is still ≤ 0)
+- [x] `split_on_oos`, with `k_range` [2, 2] where the test is about the split:
   - 300 members (`fast` 10-24 × `slow` 100-119): 160 with OOS Sharpe near 1.0 and 140 near -1.0 → 2 sub-clusters of 160 and 140, `whole` False
   - 150 members in one tight blob → any split leaves pieces below 100, so all 150 get sub 0 and `whole` is True
   - 80 usable members → every sub is -1
   - A member with fewer OOS round trips than `min_round_trips` is not in the result
-- [ ] `oos_round`: a round with two chosen clusters gives members and sub-clusters of both, each with its `parent`. A round with none gives two empty tables, with their columns
-- [ ] Stage `rolling_oos`, `run(cfg)`: for each walk-forward, load the sweep table and `members/is_<walk>`. For each round, call `oos_round` with that round's IS members and the rows with `chunk == round["oos"]`, and add `round`. Save `members/oos_<walk>.csv` and `oos_clusters_<walk>.csv`. Print the winning clusters per round. In `main.py`, not in `all`
+- [x] `oos_round`: a round with two chosen clusters gives members and sub-clusters of both, each with its `parent`. A round with none gives two empty tables, with their columns
+- [x] Stage `rolling_oos`, `run(cfg)`: for each walk-forward, load the sweep table and `members/is_<walk>`. For each round, call `oos_round` with that round's IS members and the rows with `chunk == round["oos"]`, and add `round`. Save `members/oos_<walk>.csv` and `oos_clusters_<walk>.csv`. Print the winning clusters per round. In `main.py`, not in `all`
 
 ### Step 23: The live portfolio, chosen on OOS (`pairs.py`, `portfolio.py`, `stages/rolling_pairs.py`)
 
@@ -458,7 +462,7 @@ Goals: `plotting/clusters.py` draws *one round's clusters on the parameter plane
 | `clusters.plot_is_map(ax, members, x, y)` | Every usable IS model coloured by cluster, -1 in grey, the chosen clusters outlined |
 | `clusters.plot_oos_map(ax, members, portfolio, x, y)` | The chosen clusters' models coloured by sub-cluster, the winning ones outlined, the leader and partner as stars |
 | `rounds.plot_counts(ax, is_clusters, oos_clusters, n_rounds)` | Per round: the number of chosen clusters and of winning clusters. 0 = cash |
-| `rounds.plot_medians(ax, oos_clusters, max_drop)` | Each sub-cluster as a point (median IS, median OOS), with the lines OOS = 0 and OOS = IS − 0.5. Filled = won |
+| `rounds.plot_medians(ax, oos_clusters, max_drop)` | Each sub-cluster as a point (median IS, median OOS), with the lines OOS = 0 and OOS = (1 − `max_drop`) × IS, which is half of IS. Filled = won |
 | `rounds.plot_portfolio_params(axes, portfolio, ranges, n_rounds)` | One panel per parameter: the leaders and partners of each round. This shows whether the area moves, which is my mentor's claim |
 
 - [ ] Test `map_panels`: RSI models with periods 2 to 9 give 4 panels, for periods 2, 4, 7 and 9. The other charts are checked by eye

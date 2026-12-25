@@ -1,4 +1,4 @@
-"""IS: cluster the usuable models of IS chunk and choose up to 5 clusters, highest median first"""
+"""IS: cluster the usable models of IS chunk and choose up to 5 clusters, highest median first"""
 import pandas as pd
 
 from clustering import cluster_points, find_clusters, sharpe_bounds, usable_models
