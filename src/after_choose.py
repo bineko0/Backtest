@@ -30,15 +30,15 @@ def set_weights(corr, min_avg_corr):
 
 
 def combine(results, weights):
-    """One result for each set"""
+    """Combine results from set of models into only one final result"""
     set_ = pd.DataFrame({col: sum(w * r[col] for w, r in zip(weights, results))                     # = sum of the whole set
                          for col in ["equity_gross", "equity_net", "position", "turnover"]})
     
     #   set_:        equity_gross  equity_net  position  turnover
-    #   day 1             1.000       1.000       0.0       0.0
-    #   day 2             1.000       1.000       0.5       0.5
-    #   day 3             1.050       1.050       0.5       0.0
-    #   day 4             1.105       1.105       0.5       0.0
+    #   bar 1             1.000       1.000       0.0       0.0
+    #   bar 2             1.000       1.000       0.5       0.5
+    #   bar 3             1.050       1.050       0.5       0.0
+    #   bar 4             1.105       1.105       0.5       0.0
 
     for kind in ["gross", "net"]:
         equity = set_[f"equity_{kind}"]
@@ -46,10 +46,10 @@ def combine(results, weights):
     return set_
 
     #   set_:        equity_gross  equity_net  position  turnover   gross     net
-    #   day 1             1.000       1.000       0.0       0.0    0.0000  0.0000
-    #   day 2             1.000       1.000       0.5       0.5    0.0000  0.0000
-    #   day 3             1.050       1.050       0.5       0.0    0.0500  0.0500
-    #   day 4             1.105       1.105       0.5       0.0    0.0524  0.0524
+    #   bar 1             1.000       1.000       0.0       0.0    0.0000  0.0000
+    #   bar 2             1.000       1.000       0.5       0.5    0.0000  0.0000
+    #   bar 3             1.050       1.050       0.5       0.0    0.0500  0.0500
+    #   bar 4             1.105       1.105       0.5       0.0    0.0524  0.0524
 
 
 def passes_oos(is_sharpe, oos_sharpe, min_sharpe, min_ratio):
