@@ -90,8 +90,8 @@ Also, we test on parameter $\mu$ about the data frequency, $\mu \in \{ 1h, 15m, 
 \subsection{Case 1: Fixed Parameters}
 In this case, $\theta$ is a constant. We will use the training period to choose the best tuple for each strategy, from ... candidates for the SMA crossover and 27 for RSI. We will then run the chosen tuple once on the test period, without further changes.\\
 The best tuple is the one with the highest net Sharpe ratio, averaged over the tuple and its neighbours in the parameter grid. Averaging makes it less likely that we choose a tuple that did well only by luck. Tuples with fewer than 15 completed trades are excluded.
-
+\newpage
 \subsection{Case 2: Random Parameters}
-In this case, $\theta$ is a random vector instead of a constant. \todo{To complete: the distribution of $\theta$, how the training period is used, and what is measured on the test period.}
-
+Consider one round: $IS \to OOS \to Live$\\
+Input: 
 \end{document}
