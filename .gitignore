@@ -21,6 +21,7 @@ data/*
 !reports/**/*.csv
 reports/results/
 reports/rolling/sweeps
+reports/rolling/members
 
 # Editor / OS
 .vscode/

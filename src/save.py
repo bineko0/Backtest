@@ -88,3 +88,17 @@ def load_rolling_rows(name, folder=REPORTS_DIR):
         return pd.read_csv(folder/"rolling"/f"{name}.csv")
     except pd.errors.EmptyDataError:
         return pd.DataFrame()
+
+
+def save_members(table, name, folder=REPORTS_DIR):
+    """Save the models of one walk-forward with their clusters: reports/rolling/members/<name>.csv"""
+    members_dir = folder/"rolling"/"members"
+    members_dir.mkdir(parents=True, exist_ok=True)
+    path = members_dir/f"{name}.csv"
+    table.to_csv(path, index=False)
+    return path
+
+
+def load_members(name, folder=REPORTS_DIR):
+    """Read back one table saved by save_members"""
+    return pd.read_csv(folder/"rolling"/"members"/f"{name}.csv")

@@ -1,3 +1,5 @@
+"""Trade each round's live chunk (portfolio or cash) and join the live chunks"""
+
 import pandas as pd
 
 # Columns of a traded set: combine() makes the first six, trade_set() adds "entries"

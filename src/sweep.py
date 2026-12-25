@@ -1,3 +1,5 @@
+"""Build matrix of full models and run list of models on many cores"""
+
 from concurrent.futures import ProcessPoolExecutor
 from itertools import product
 

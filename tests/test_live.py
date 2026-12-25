@@ -1,6 +1,6 @@
 import pandas as pd
 
-from after_choose import combine
+from portfolio import combine
 from engine import run_backtest
 from live import LIVE_COLUMNS, cash
 from strategies import BuyAndHold

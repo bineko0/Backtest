@@ -1,3 +1,4 @@
+"""Run models on one chunk with exit cost, and combine them by weight"""
 import pandas as pd
 
 from engine import run_backtest
@@ -11,22 +12,11 @@ def close_out(result, cost_rate):
     return result
 
 
-def run_chosen_models(strategies, prices, start, end, cost_rate):
-    """Adjust chosen model with close cost at the end of chunk"""
-    results = []
-    for strategy in strategies:
-        signal = strategy.generate_signals(prices)
-        result = run_backtest(prices.loc[start:end], signal.loc[start:end], cost_rate)
-        results.append(close_out(result, cost_rate))
-    return results
-
-
-def set_weights(corr, min_avg_corr):
-    """Weight each model by 1/its avg correlation with others, summing to 1"""
-    n = len(corr)                                       # number of rows
-    avg = (corr.sum() - 1) / (n-1)                      # avg of each column
-    raw = 1 / avg.clip(lower = min_avg_corr)           
-    return raw / raw.sum()                              # normalize raw
+def run_on_chunk(strategy, prices, start, end, cost_rate):
+    """Run one model on one chunk alone, starting flat, with exit cost at the end"""
+    signal = strategy.generate_signals(prices)
+    result = run_backtest(prices.loc[start:end], signal.loc[start:end], cost_rate)
+    return close_out(result, cost_rate)
 
 
 def combine(results, weights):
@@ -50,8 +40,3 @@ def combine(results, weights):
     #   bar 2             1.000       1.000       0.5       0.5    0.0000  0.0000
     #   bar 3             1.050       1.050       0.5       0.0    0.0500  0.0500
     #   bar 4             1.105       1.105       0.5       0.0    0.0524  0.0524
-
-
-def passes_oos(is_sharpe, oos_sharpe, min_sharpe, min_ratio):
-    """Check a set prevent decay"""
-    return is_sharpe > 0 and oos_sharpe > min_sharpe and oos_sharpe >= min_ratio*is_sharpe

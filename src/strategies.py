@@ -1,3 +1,5 @@
+"""The strategies: each one turns prices into a 0/1 signal"""
+
 from abc import ABC, abstractmethod
 
 import pandas as pd

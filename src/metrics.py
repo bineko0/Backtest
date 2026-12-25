@@ -1,3 +1,5 @@
+"""Measure one run: cumulative return, Sharpe, drawdown, and one summary row"""
+
 import numpy as np
 
 def cumulative_return(equity):

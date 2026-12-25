@@ -1,3 +1,4 @@
+"""One cost rate per side: fee + half-spread + slippage"""
 
 class CostModel:
     """Trading cost per side, in basis points bps = 0.01%"""
