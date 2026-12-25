@@ -1,3 +1,4 @@
+"""Download prices from Binance at any timeframe, cache them and check them"""
 
 #1: Imports and data folder
 import os

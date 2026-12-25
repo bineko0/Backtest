@@ -1,3 +1,5 @@
+"""Turn a signal into position, returns, equity and the list of trades"""
+
 import numpy as np
 import pandas as pd
 

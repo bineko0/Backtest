@@ -1,13 +1,11 @@
-"""Rolling optimization (walk-forward)
+""" Make chunks, make rounds, and run each model on all chunks
 
     chunks = make_chunks(prices.index, 10000)     # [(first time, last time), ...] count backward
     rounds = make_rounds(len(chunks))             # [{"round": 1, "is": 1, "oos": 2, "live": 3}, ...]
-    rows = run_model_chunks(strategy, prices, chunks, cost_rate, n_blocks = 4)      # one row per chunk
+    rows = run_model_chunks(strategy, prices, chunks, cost_rate)      # one row per chunk
 """
-import numpy as np
-
 from engine import run_backtest
-from metrics import daily_returns, sharpe, summarize
+from metrics import summarize
 
 def make_chunks(index, size):
     n = len(index) // size              # number of full chunks         23 // 5 = 4
@@ -19,7 +17,7 @@ def make_rounds(n_chunks):
     return [{"round": k, "is": k, "oos": k+1, "live": k+2} for k in range(1, n_chunks-1)]   # for n_chunks = 5 => 3 rounds
 
 
-def run_model_chunks(strategy, prices, chunks, cost_rate, n_blocks):
+def run_model_chunks(strategy, prices, chunks, cost_rate):
     """Signal is computed once on full history, then the engine runs on each chunk alone, starting flat.
     If model is already long when a chunk starts, the chunk buys at its second bar and pays the cost."""
     
@@ -28,13 +26,7 @@ def run_model_chunks(strategy, prices, chunks, cost_rate, n_blocks):
 
     for chunk, (start, end) in enumerate(chunks, start=1):
         result = run_backtest(prices.loc[start:end], signal.loc[start:end], cost_rate)
-        row = {**vars(strategy), "chunk": chunk, **summarize(result)}
-        daily = daily_returns(result["equity_net"])
-        
-        for b, days in enumerate(np.array_split(np.arange(len(daily)), n_blocks), start=1):
-            row[f"sharpe_net_b{b}"] = sharpe(daily.iloc[days])
-        
-        rows.append(row)
+        rows.append({**vars(strategy), "chunk": chunk, **summarize(result)})
 
     return rows
 
