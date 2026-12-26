@@ -2,6 +2,8 @@
 import pandas as pd
 
 from engine import run_backtest
+from metrics import daily_returns
+
 
 def close_out(result, cost_rate):
     """If the model still long on last bar of this chunk, pay one exit cost here"""
@@ -17,6 +19,11 @@ def run_on_chunk(strategy, prices, start, end, cost_rate):
     signal = strategy.generate_signals(prices)
     result = run_backtest(prices.loc[start:end], signal.loc[start:end], cost_rate)
     return close_out(result, cost_rate)
+
+
+def daily_net_returns(strategy, prices, start, end, cost_rate):
+    """Daily net returns of one model on one chunk, exit cost included"""
+    return daily_returns(run_on_chunk(strategy, prices, start, end, cost_rate)["equity_net"])
 
 
 def combine(results, weights):

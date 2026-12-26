@@ -398,7 +398,7 @@ Both tables always have their columns, even with no rows, so a later stage can f
   → `clusters` has 3 rows (A, B, C) and A and B are chosen. D's models have cluster -1: the best Sharpes, but fewer than 100 models. With `max_chosen` 1, only A. With `ps_threshold` 1.01: k is `None`, every model has cluster -1, and `clusters` is empty
 - [x] `save.py`: `save_members(table, name)` and `load_members(name)`, for the big tables in `reports/rolling/members/`. Add `reports/rolling/members` to `.gitignore`
 - [x] Stage `rolling_is`, `run(cfg)`: for each timeframe and strategy, load the sweep table and make the rounds with `make_rounds(table["chunk"].max())`. For each round, call `choose_clusters` on the rows with `chunk == round["is"]` and add `round` and `k`. Save `members/is_<walk>.csv` (`save_members`) and `is_clusters_<walk>.csv` (`save_rolling_rows`). Print the number of rounds with at least one chosen cluster, and the time. In `main.py`, not in `all`
-- [ ] Time one round of `rsi_15m` first (21,609 usable models on chunk 1). One round of SMA took about 10 s for prediction strength on chunk 1
+- [x] Time one round of `rsi_15m` first (21,609 usable models on chunk 1). One round of SMA took about 10 s for prediction strength on chunk 1
 
 ### Step 22: OOS, keep what held up (`out_of_sample.py`, `stages/rolling_oos.py`)
 
@@ -442,15 +442,15 @@ Goal of the file: *choose the live portfolio from OOS: in each winning cluster, 
 | `inverse_vol_weights(returns)` | The leader's and partner's OOS daily net returns → weights ∝ 1 / std, summing to 1 |
 | `make_portfolio(members, clusters, prices, start, end, model_class, params, cost_rate, n_jobs)` | One round's OOS files and the OOS chunk's dates → one row per model of the portfolio: `parent`, `sub`, `role` (leader or partner), the parameters, `oos_sharpe`, `oos_vol` (std of daily net returns), `corr` (with the leader; 1 for the leader), `weight`. For each winning cluster: leader (`pick_leader`) → candidates (the other members with `oos_sharpe` > 0) → the leader and all candidates rerun on OOS in one `run_parallel` call → partner → pair weights ÷ number of winning clusters. Empty, with its columns, if no cluster won |
 
-- [ ] `pick_leader`: members with `oos_sharpe` 0.8, 1.9, -0.2, 1.4 → the second (1.9). With 1.9 twice, the first of the two
-- [ ] `pick_partner`: leader returns [1, 2, 3, 4]; candidates C1 = [2, 4, 6, 8] (correlation 1), C2 = [4, 3, 2, 1] (correlation -1), C3 = [1, 3, 2, 4] (correlation 4 / 5 = 0.8) → C2
-- [ ] `inverse_vol_weights`: leader [0.02, -0.02, 0.02, -0.02] and partner [0.01, -0.01, 0.01, -0.01]. The leader's std is twice the partner's, so the weights are 1/3 and 2/3
-- [ ] `daily_net_returns` equals `daily_returns` of `run_on_chunk` on the same chunk
-- [ ] `make_portfolio` on made-up prices, with OOS tables written by hand (two winning clusters, one losing): 4 rows, a leader and a partner from each winning cluster and none from the losing one, each leader has its cluster's highest `oos_sharpe`, the weights add up to 1, and in each pair they are ∝ 1 / `oos_vol`. A round with no winner gives an empty table with its columns
-- [ ] Test (no lookahead): changing prices after the OOS chunk changes nothing in `make_portfolio`'s result
-- [ ] Stage `rolling_pairs`, `run(cfg)`: for each timeframe, load prices, then make chunks and rounds as `rolling_sweep` does. Stop with an error if the OOS files have a round that these chunks don't (rerun the stages from `rolling_is`). For each strategy and round, call `make_portfolio` with the OOS chunk's dates, `STRATEGIES[name]`, `list(cfg["sweep"][name])` and `cfg["sweep"]["n_jobs"]`, and add `round`. Save `portfolio_<walk>.csv`. In `main.py`, not in `all`
-- [ ] Time one round first. A winning cluster can have 1,000 candidates, and a round can have 10 or more winning clusters
-- [ ] Write in the log, per walk-forward: the rounds with a portfolio and the models per portfolio. Then **commit** `is_clusters_*`, `oos_clusters_*` and `portfolio_*` before the live run. The commit time proves the choices came first
+- [x] `pick_leader`: members with `oos_sharpe` 0.8, 1.9, -0.2, 1.4 → the second (1.9). With 1.9 twice, the first of the two
+- [x] `pick_partner`: leader returns [1, 2, 3, 4]; candidates C1 = [2, 4, 6, 8] (correlation 1), C2 = [4, 3, 2, 1] (correlation -1), C3 = [1, 3, 2, 4] (correlation 4 / 5 = 0.8) → C2
+- [x] `inverse_vol_weights`: leader [0.02, -0.02, 0.02, -0.02] and partner [0.01, -0.01, 0.01, -0.01]. The leader's std is twice the partner's, so the weights are 1/3 and 2/3
+- [x] `daily_net_returns` equals `daily_returns` of `run_on_chunk` on the same chunk
+- [x] `make_portfolio` on made-up prices, with OOS tables written by hand (two winning clusters, one losing): 4 rows, a leader and a partner from each winning cluster and none from the losing one, each leader has its cluster's highest `oos_sharpe`, the weights add up to 1, and in each pair they are ∝ 1 / `oos_vol`. A round with no winner gives an empty table with its columns
+- [x] Test (no lookahead): changing prices after the OOS chunk changes nothing in `make_portfolio`'s result
+- [x] Stage `rolling_pairs`, `run(cfg)`: for each timeframe, load prices, then make chunks and rounds as `rolling_sweep` does. Stop with an error if the OOS files have a round that these chunks don't (rerun the stages from `rolling_is`). For each strategy and round, call `make_portfolio` with the OOS chunk's dates, `STRATEGIES[name]`, `list(cfg["sweep"][name])` and `cfg["sweep"]["n_jobs"]`, and add `round`. Save `portfolio_<walk>.csv`. In `main.py`, not in `all`
+- [x] Time one round first. A winning cluster can have 1,000 candidates, and a round can have 10 or more winning clusters
+- [x] Write in the log, per walk-forward: the rounds with a portfolio and the models per portfolio. Then **commit** `is_clusters_*`, `oos_clusters_*` and `portfolio_*` before the live run. The commit time proves the choices came first
 
 ### Step 24: Charts of the choices (`plotting/clusters.py`, `plotting/rounds.py`, `stages/rolling_plot.py`)
 
@@ -465,8 +465,8 @@ Goals: `plotting/clusters.py` draws *one round's clusters on the parameter plane
 | `rounds.plot_medians(ax, oos_clusters, max_drop)` | Each sub-cluster as a point (median IS, median OOS), with the lines OOS = 0 and OOS = (1 − `max_drop`) × IS, which is half of IS. Filled = won |
 | `rounds.plot_portfolio_params(axes, portfolio, ranges, n_rounds)` | One panel per parameter: the leaders and partners of each round. This shows whether the area moves, which is my mentor's claim |
 
-- [ ] Test `map_panels`: RSI models with periods 2 to 9 give 4 panels, for periods 2, 4, 7 and 9. The other charts are checked by eye
-- [ ] Stage `rolling_plot`: for each walk-forward, save `clusters_<walk>_round<r>.png` for the first and last round (IS map on top, OOS map below), plus `rounds_<walk>.png`, `medians_<walk>.png` and `portfolio_params_<walk>.png`. Skip the last two if the walk-forward never had a portfolio. In `main.py`, not in `all`
+- [x] Test `map_panels`: RSI models with periods 2 to 9 give 4 panels, for periods 2, 4, 7 and 9. The other charts are checked by eye
+- [x] Stage `rolling_plot`: for each walk-forward, save `clusters_<walk>_round<r>.png` for the first and last round (IS map on top, OOS map below), plus `rounds_<walk>.png`, `medians_<walk>.png` and `portfolio_params_<walk>.png`. Skip the last two if the walk-forward never had a portfolio. In `main.py`, not in `all`
 
 ### Step 25: Trade the live chunks (`portfolio.py`, `live.py`, `compare.py`, `stages/rolling_live.py`)
 

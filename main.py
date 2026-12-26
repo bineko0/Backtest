@@ -8,6 +8,8 @@
     python main.py rolling_sweep
     python main.py rolling_is
     python main.py rolling_oos
+    python main.py rolling_pairs
+    python main.py rolling_plot
 """
 
 import argparse
@@ -17,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent/"src"))      #put src/ first in search list
 
 from config import load_config
-from stages import data, backtest, plot, rolling_sweep, rolling_is, rolling_oos
+from stages import data, backtest, plot, rolling_sweep, rolling_is, rolling_oos, rolling_pairs, rolling_plot
 
 STAGES = {
     "data": data.run,
@@ -25,7 +27,9 @@ STAGES = {
     "plot": plot.run,
     "rolling_sweep": rolling_sweep.run,
     "rolling_is": rolling_is.run,
-    "rolling_os": rolling_oos.run,
+    "rolling_oos": rolling_oos.run,
+    "rolling_pairs": rolling_pairs.run,
+    "rolling_plot": rolling_plot.run,
 }
 ALL = ["data", "backtest", "plot"]
 def main():

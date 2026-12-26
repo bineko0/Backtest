@@ -1,11 +1,19 @@
 import pandas as pd
 import pytest
 
-from portfolio import close_out, combine, run_on_chunk
+from portfolio import close_out, combine, run_on_chunk, daily_net_returns
 from engine import run_backtest
 from rolling import make_chunks
 from strategies import BuyAndHold, SMACrossover
 from test_rolling import make_prices, make_random_prices        # same made-up prices as the chunk tests
+from metrics import daily_returns
+
+
+def test_daily_net_returns_are_the_daily_returns_of_the_chunk():
+    prices = make_random_prices()
+    start, end = make_chunks(prices.index, 150)[1]
+    expected = daily_returns(run_on_chunk(SMACrossover(20, 50), prices, start, end, 0.0015)["equity_net"])
+    pd.testing.assert_series_equal(daily_net_returns(SMACrossover(20, 50), prices, start, end, 0.0015), expected)
 
 
 def test_close_out_charges_one_exit_when_the_chunk_ends_long():

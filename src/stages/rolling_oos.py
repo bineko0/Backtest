@@ -23,7 +23,7 @@ def run(cfg):
             walk = f"{name}_{data_frequency}"
             table = load_rolling_csv(walk)
             is_members = load_members(f"is_{walk}")
-            rounds = make_rounds(table["chunk"]).max()
+            rounds = make_rounds(table["chunk"].max())
             print(f"{walk}: {len(rounds)} rounds...")
             began = time.perf_counter()
 
@@ -39,6 +39,6 @@ def run(cfg):
 
              #5: Save
             save_members(pd.concat(all_members), f"oos_{walk}")
-            path = save_rolling_rows(pd.concat(all_clusters), f"oos_clusters_{walk}")
+            path = save_rolling_rows(pd.concat(all_subclusters), f"oos_clusters_{walk}")
             print(f"  winning clusters per round: {n_won}")
             print(f"  done in {time.perf_counter() - began:.0f}s, saved {path}")
