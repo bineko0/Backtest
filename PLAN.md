@@ -398,7 +398,7 @@ Both tables always have their columns, even with no rows, so a later stage can f
   → `clusters` has 3 rows (A, B, C) and A and B are chosen. D's models have cluster -1: the best Sharpes, but fewer than 100 models. With `max_chosen` 1, only A. With `ps_threshold` 1.01: k is `None`, every model has cluster -1, and `clusters` is empty
 - [x] `save.py`: `save_members(table, name)` and `load_members(name)`, for the big tables in `reports/rolling/members/`. Add `reports/rolling/members` to `.gitignore`
 - [x] Stage `rolling_is`, `run(cfg)`: for each timeframe and strategy, load the sweep table and make the rounds with `make_rounds(table["chunk"].max())`. For each round, call `choose_clusters` on the rows with `chunk == round["is"]` and add `round` and `k`. Save `members/is_<walk>.csv` (`save_members`) and `is_clusters_<walk>.csv` (`save_rolling_rows`). Print the number of rounds with at least one chosen cluster, and the time. In `main.py`, not in `all`
-- [ ] Time one round of `rsi_15m` first (21,609 usable models on chunk 1). One round of SMA took about 10 s for prediction strength on chunk 1
+- [x] Time one round of `rsi_15m` first (21,609 usable models on chunk 1). One round of SMA took about 10 s for prediction strength on chunk 1
 
 ### Step 22: OOS, keep what held up (`out_of_sample.py`, `stages/rolling_oos.py`)
 
@@ -442,15 +442,15 @@ Goal of the file: *choose the live portfolio from OOS: in each winning cluster, 
 | `inverse_vol_weights(returns)` | The leader's and partner's OOS daily net returns → weights ∝ 1 / std, summing to 1 |
 | `make_portfolio(members, clusters, prices, start, end, model_class, params, cost_rate, n_jobs)` | One round's OOS files and the OOS chunk's dates → one row per model of the portfolio: `parent`, `sub`, `role` (leader or partner), the parameters, `oos_sharpe`, `oos_vol` (std of daily net returns), `corr` (with the leader; 1 for the leader), `weight`. For each winning cluster: leader (`pick_leader`) → candidates (the other members with `oos_sharpe` > 0) → the leader and all candidates rerun on OOS in one `run_parallel` call → partner → pair weights ÷ number of winning clusters. Empty, with its columns, if no cluster won |
 
-- [ ] `pick_leader`: members with `oos_sharpe` 0.8, 1.9, -0.2, 1.4 → the second (1.9). With 1.9 twice, the first of the two
-- [ ] `pick_partner`: leader returns [1, 2, 3, 4]; candidates C1 = [2, 4, 6, 8] (correlation 1), C2 = [4, 3, 2, 1] (correlation -1), C3 = [1, 3, 2, 4] (correlation 4 / 5 = 0.8) → C2
-- [ ] `inverse_vol_weights`: leader [0.02, -0.02, 0.02, -0.02] and partner [0.01, -0.01, 0.01, -0.01]. The leader's std is twice the partner's, so the weights are 1/3 and 2/3
-- [ ] `daily_net_returns` equals `daily_returns` of `run_on_chunk` on the same chunk
-- [ ] `make_portfolio` on made-up prices, with OOS tables written by hand (two winning clusters, one losing): 4 rows, a leader and a partner from each winning cluster and none from the losing one, each leader has its cluster's highest `oos_sharpe`, the weights add up to 1, and in each pair they are ∝ 1 / `oos_vol`. A round with no winner gives an empty table with its columns
-- [ ] Test (no lookahead): changing prices after the OOS chunk changes nothing in `make_portfolio`'s result
-- [ ] Stage `rolling_pairs`, `run(cfg)`: for each timeframe, load prices, then make chunks and rounds as `rolling_sweep` does. Stop with an error if the OOS files have a round that these chunks don't (rerun the stages from `rolling_is`). For each strategy and round, call `make_portfolio` with the OOS chunk's dates, `STRATEGIES[name]`, `list(cfg["sweep"][name])` and `cfg["sweep"]["n_jobs"]`, and add `round`. Save `portfolio_<walk>.csv`. In `main.py`, not in `all`
-- [ ] Time one round first. A winning cluster can have 1,000 candidates, and a round can have 10 or more winning clusters
-- [ ] Write in the log, per walk-forward: the rounds with a portfolio and the models per portfolio. Then **commit** `is_clusters_*`, `oos_clusters_*` and `portfolio_*` before the live run. The commit time proves the choices came first
+- [x] `pick_leader`: members with `oos_sharpe` 0.8, 1.9, -0.2, 1.4 → the second (1.9). With 1.9 twice, the first of the two
+- [x] `pick_partner`: leader returns [1, 2, 3, 4]; candidates C1 = [2, 4, 6, 8] (correlation 1), C2 = [4, 3, 2, 1] (correlation -1), C3 = [1, 3, 2, 4] (correlation 4 / 5 = 0.8) → C2
+- [x] `inverse_vol_weights`: leader [0.02, -0.02, 0.02, -0.02] and partner [0.01, -0.01, 0.01, -0.01]. The leader's std is twice the partner's, so the weights are 1/3 and 2/3
+- [x] `daily_net_returns` equals `daily_returns` of `run_on_chunk` on the same chunk
+- [x] `make_portfolio` on made-up prices, with OOS tables written by hand (two winning clusters, one losing): 4 rows, a leader and a partner from each winning cluster and none from the losing one, each leader has its cluster's highest `oos_sharpe`, the weights add up to 1, and in each pair they are ∝ 1 / `oos_vol`. A round with no winner gives an empty table with its columns
+- [x] Test (no lookahead): changing prices after the OOS chunk changes nothing in `make_portfolio`'s result
+- [x] Stage `rolling_pairs`, `run(cfg)`: for each timeframe, load prices, then make chunks and rounds as `rolling_sweep` does. Stop with an error if the OOS files have a round that these chunks don't (rerun the stages from `rolling_is`). For each strategy and round, call `make_portfolio` with the OOS chunk's dates, `STRATEGIES[name]`, `list(cfg["sweep"][name])` and `cfg["sweep"]["n_jobs"]`, and add `round`. Save `portfolio_<walk>.csv`. In `main.py`, not in `all`
+- [x] Time one round first. A winning cluster can have 1,000 candidates, and a round can have 10 or more winning clusters
+- [x] Write in the log, per walk-forward: the rounds with a portfolio and the models per portfolio. Then **commit** `is_clusters_*`, `oos_clusters_*` and `portfolio_*` before the live run. The commit time proves the choices came first
 
 ### Step 24: Charts of the choices (`plotting/clusters.py`, `plotting/rounds.py`, `stages/rolling_plot.py`)
 
@@ -465,8 +465,8 @@ Goals: `plotting/clusters.py` draws *one round's clusters on the parameter plane
 | `rounds.plot_medians(ax, oos_clusters, max_drop)` | Each sub-cluster as a point (median IS, median OOS), with the lines OOS = 0 and OOS = (1 − `max_drop`) × IS, which is half of IS. Filled = won |
 | `rounds.plot_portfolio_params(axes, portfolio, ranges, n_rounds)` | One panel per parameter: the leaders and partners of each round. This shows whether the area moves, which is my mentor's claim |
 
-- [ ] Test `map_panels`: RSI models with periods 2 to 9 give 4 panels, for periods 2, 4, 7 and 9. The other charts are checked by eye
-- [ ] Stage `rolling_plot`: for each walk-forward, save `clusters_<walk>_round<r>.png` for the first and last round (IS map on top, OOS map below), plus `rounds_<walk>.png`, `medians_<walk>.png` and `portfolio_params_<walk>.png`. Skip the last two if the walk-forward never had a portfolio. In `main.py`, not in `all`
+- [x] Test `map_panels`: RSI models with periods 2 to 9 give 4 panels, for periods 2, 4, 7 and 9. The other charts are checked by eye
+- [x] Stage `rolling_plot`: for each walk-forward, save `clusters_<walk>_round<r>.png` for the first and last round (IS map on top, OOS map below), plus `rounds_<walk>.png`, `medians_<walk>.png` and `portfolio_params_<walk>.png`. Skip the last two if the walk-forward never had a portfolio. In `main.py`, not in `all`
 
 ### Step 25: Trade the live chunks (`portfolio.py`, `live.py`, `compare.py`, `stages/rolling_live.py`)
 
@@ -487,16 +487,16 @@ Nothing is chosen here: every decision is read from `portfolio_<walk>.csv`.
 
 `oos_sharpe` in the row is for the analysis only. It is not a fair estimate of live: the leader, partner and weights were chosen on OOS.
 
-- [ ] `combine`: two models at weight 0.5 that each buy once, on different bars → `entries` adds up to 2. `summarize` on the combined result finds 0 round trips, because the turnover is 0.5, never 1
-- [ ] `trade_portfolio` equals `combine` of `run_on_chunk` done by hand
-- [ ] `live_round`: with a portfolio, the part covers exactly the live chunk's bars. With no rows, the part is cash (equity 1 at the end) and the row has NaN and 0 round trips
-- [ ] `join_live`: a +10% chunk, a cash chunk, then a +10% chunk give equity 1.1, flat at 1.1, then 1.21
-- [ ] `cut_dates`: equity 1, 1.1, 1.21, 1.331 (three bars of +10%), cut from the third bar, gives 1.1, 1.21
-- [ ] `compare_rows` gives 4 rows per walk-forward, and Buy & Hold's row equals `summarize(buy_and_hold(...))` on the same span
-- [ ] Stage `rolling_live`, `run(cfg)`, for each timeframe: prices, chunks, rounds. The live span runs from the first bar of round 1's live chunk to the last bar. Save `buy_and_hold` with `save_equity` as `buy_and_hold_<tf>`. For each strategy: `live_round` for each round, then `join_live`. Save `live_<walk>.csv` and `equity/<walk>.csv`, and print the rounds traded and the live net Sharpe. After the last timeframe, save all the `compare_rows` as `live_summary.csv`. In `main.py`, not in `all`
-- [ ] **Real run, once**, on all 6 walk-forwards, like the test run of Case 1
+- [x] `combine`: two models at weight 0.5 that each buy once, on different bars → `entries` adds up to 2. `summarize` on the combined result finds 0 round trips, because the turnover is 0.5, never 1
+- [x] `trade_portfolio` equals `combine` of `run_on_chunk` done by hand
+- [x] `live_round`: with a portfolio, the part covers exactly the live chunk's bars. With no rows, the part is cash (equity 1 at the end) and the row has NaN and 0 round trips
+- [x] `join_live`: a +10% chunk, a cash chunk, then a +10% chunk give equity 1.1, flat at 1.1, then 1.21
+- [x] `cut_dates`: equity 1, 1.1, 1.21, 1.331 (three bars of +10%), cut from the third bar, gives 1.1, 1.21
+- [x] `compare_rows` gives 4 rows per walk-forward, and Buy & Hold's row equals `summarize(buy_and_hold(...))` on the same span
+- [x] Stage `rolling_live`, `run(cfg)`, for each timeframe: prices, chunks, rounds. The live span runs from the first bar of round 1's live chunk to the last bar. Save `buy_and_hold` with `save_equity` as `buy_and_hold_<tf>`. For each strategy: `live_round` for each round, then `join_live`. Save `live_<walk>.csv` and `equity/<walk>.csv`, and print the rounds traded and the live net Sharpe. After the last timeframe, save all the `compare_rows` as `live_summary.csv`. In `main.py`, not in `all`
+- [x] **Real run, once**, on all 6 walk-forwards, like the test run of Case 1
 - [ ] Check: Buy & Hold on 2023-2024 is close to Case 1's net Sharpe of 2.02. It is the same market; only the timeframe and one entry cost differ
-- [ ] Write the live result in the log, then **commit** it with the files in `reports/rolling/`
+- [x] Write the live result in the log, then **commit** it with the files in `reports/rolling/`
 
 ### Step 26: Live charts, results and analysis (`plotting/live.py`, `stages/rolling_live_plot.py`)
 
@@ -506,16 +506,16 @@ Nothing is chosen here: every decision is read from `portfolio_<walk>.csv`.
 | `plot_round_sharpes(ax, rounds)` | Per round: the portfolio's OOS net Sharpe and its live net Sharpe |
 
 - [ ] Stage `rolling_live_plot`, for each walk-forward: `live_<walk>.png` (live equity against Buy & Hold with the drawdown below, using `plot_equity` and `plot_drawdown`, then `mark_rounds`) and `live_decay_<walk>.png` (`plot_round_sharpes`). In `main.py`, not in `all`
-- [ ] Fill in this table. Live from, Rounds and Rounds traded come from `live_<walk>.csv`; the rest from `live_summary.csv`
+- [x] Fill in this table. Live from, Rounds and Rounds traded come from `live_<walk>.csv`; the rest from `live_summary.csv`
 
 | Strategy | Timeframe | Live from | Rounds | Rounds traded | Net Sharpe, live | Buy & Hold, same dates | Net Sharpe, 2023-2024 | Cum. return, net | Max DD, net | Round trips |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SMA | `15m` | | | | | | | | | |
-| SMA | `30m` | | | | | | | | | |
-| SMA | `1h` | | | | | | | | | |
-| RSI | `15m` | | | | | | | | | |
-| RSI | `30m` | | | | | | | | | |
-| RSI | `1h` | | | | | | | | | |
+| SMA | `15m` | 2019-04-19 | 20 | 5 | -0.52 | 1.10 | -0.29 | -54.9% | -61.1% | 5,168 |
+| SMA | `30m` | 2019-11-14 | 9 | 6 | 0.94 | 1.04 | 1.34 | 312.1% | -48.1% | 6,845 |
+| SMA | `1h` | 2021-07-31 | 3 | 1 | -0.87 | 0.70 | cash | -52.6% | -60.3% | 4,107 |
+| RSI | `15m` | 2019-04-19 | 20 | 11 | 0.57 | 1.10 | 0.79 | 103.3% | -45.7% | 1,934 |
+| RSI | `30m` | 2019-11-14 | 9 | 5 | 0.74 | 1.04 | 1.02 | 150.4% | -48.5% | 1,140 |
+| RSI | `1h` | 2021-07-31 | 3 | 1 | -0.53 | 0.70 | cash | -55.9% | -67.3% | 103 |
 
 Case 1 on 2023-2024, for comparison: SMA chosen 1.70, RSI chosen 1.81, Buy & Hold 2.02 (net Sharpe).
 

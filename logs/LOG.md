@@ -307,3 +307,30 @@ Otherwise, stay in cash for that live chunk.
 - Replace y with the OOS net Sharpe, then cluster the models inside a chosen cluster again => subclusters (`split_on_oos`)
 - Compare each subcluster's median net Sharpe on IS and on OOS (`judge_subclusters`)
 - A subcluster wins if its median OOS > 0 and it lost less than 50% of its median IS. There can be several winners, or none (`judge_subclusters`)
+
+## 2026-12-26 (Day 10: Live portfolio)
+**Done**
+1. Choose pairs on OOS (`make_portfolio` runs all steps for each round)
+- Take the models with OOS net Sharpe > 0 in the winning subclusters, then rerun them on OOS with the exit cost => daily net returns (`daily_net_returns`)
+- In each winning subcluster, choose 2 models:
+  - Leader = highest OOS net Sharpe (`pick_leader`)
+  - Partner = lowest correlation with the leader's daily net returns (`pick_partner`)
+- Weight the pair by inverse volatility, so the steadier model gets more money (`inverse_vol_weights`)
+- Split the money equally between the winning subclusters => the round's portfolio
+2. Live phase (`live_round` runs each round)
+- Trade the portfolio unchanged on the live chunk, each model with its own share of the money (`trade_portfolio`)
+- No winning subcluster => stay in cash for that chunk (`cash`)
+- Join the live chunks in order and recompute equity from 1 => one equity curve (`join_live`)
+3. Compare with Buy & Hold on the same dates, with the same costs (`compare_rows`)
+
+| Strategy | Timeframe | Rounds traded | Net Sharpe | Net Sharpe, Buy & Hold | Max drawdown | Max drawdown, Buy & Hold |
+|---|---|---|---|---|---|---|
+| SMA | 15m | 5 / 20 | -0.52 | 1.10 | -61.1% | -76.6% |
+| SMA | 30m | 6 / 9 | 0.94 | 1.04 | -48.1% | -76.6% |
+| SMA | 1h | 1 / 3 | -0.87 | 0.70 | -60.3% | -76.6% |
+| RSI | 15m | 11 / 20 | 0.57 | 1.10 | -45.7% | -76.6% |
+| RSI | 30m | 5 / 9 | 0.74 | 1.04 | -48.5% | -76.6% |
+| RSI | 1h | 1 / 3 | -0.53 | 0.70 | -67.3% | -76.6% |
+
+- None of the 6 beats Buy & Hold on net Sharpe. SMA 30m comes closest (0.94 against 1.04)
+- All 6 have a smaller max drawdown than Buy & Hold
