@@ -487,16 +487,16 @@ Nothing is chosen here: every decision is read from `portfolio_<walk>.csv`.
 
 `oos_sharpe` in the row is for the analysis only. It is not a fair estimate of live: the leader, partner and weights were chosen on OOS.
 
-- [ ] `combine`: two models at weight 0.5 that each buy once, on different bars → `entries` adds up to 2. `summarize` on the combined result finds 0 round trips, because the turnover is 0.5, never 1
-- [ ] `trade_portfolio` equals `combine` of `run_on_chunk` done by hand
-- [ ] `live_round`: with a portfolio, the part covers exactly the live chunk's bars. With no rows, the part is cash (equity 1 at the end) and the row has NaN and 0 round trips
-- [ ] `join_live`: a +10% chunk, a cash chunk, then a +10% chunk give equity 1.1, flat at 1.1, then 1.21
-- [ ] `cut_dates`: equity 1, 1.1, 1.21, 1.331 (three bars of +10%), cut from the third bar, gives 1.1, 1.21
-- [ ] `compare_rows` gives 4 rows per walk-forward, and Buy & Hold's row equals `summarize(buy_and_hold(...))` on the same span
-- [ ] Stage `rolling_live`, `run(cfg)`, for each timeframe: prices, chunks, rounds. The live span runs from the first bar of round 1's live chunk to the last bar. Save `buy_and_hold` with `save_equity` as `buy_and_hold_<tf>`. For each strategy: `live_round` for each round, then `join_live`. Save `live_<walk>.csv` and `equity/<walk>.csv`, and print the rounds traded and the live net Sharpe. After the last timeframe, save all the `compare_rows` as `live_summary.csv`. In `main.py`, not in `all`
-- [ ] **Real run, once**, on all 6 walk-forwards, like the test run of Case 1
+- [x] `combine`: two models at weight 0.5 that each buy once, on different bars → `entries` adds up to 2. `summarize` on the combined result finds 0 round trips, because the turnover is 0.5, never 1
+- [x] `trade_portfolio` equals `combine` of `run_on_chunk` done by hand
+- [x] `live_round`: with a portfolio, the part covers exactly the live chunk's bars. With no rows, the part is cash (equity 1 at the end) and the row has NaN and 0 round trips
+- [x] `join_live`: a +10% chunk, a cash chunk, then a +10% chunk give equity 1.1, flat at 1.1, then 1.21
+- [x] `cut_dates`: equity 1, 1.1, 1.21, 1.331 (three bars of +10%), cut from the third bar, gives 1.1, 1.21
+- [x] `compare_rows` gives 4 rows per walk-forward, and Buy & Hold's row equals `summarize(buy_and_hold(...))` on the same span
+- [x] Stage `rolling_live`, `run(cfg)`, for each timeframe: prices, chunks, rounds. The live span runs from the first bar of round 1's live chunk to the last bar. Save `buy_and_hold` with `save_equity` as `buy_and_hold_<tf>`. For each strategy: `live_round` for each round, then `join_live`. Save `live_<walk>.csv` and `equity/<walk>.csv`, and print the rounds traded and the live net Sharpe. After the last timeframe, save all the `compare_rows` as `live_summary.csv`. In `main.py`, not in `all`
+- [x] **Real run, once**, on all 6 walk-forwards, like the test run of Case 1
 - [ ] Check: Buy & Hold on 2023-2024 is close to Case 1's net Sharpe of 2.02. It is the same market; only the timeframe and one entry cost differ
-- [ ] Write the live result in the log, then **commit** it with the files in `reports/rolling/`
+- [x] Write the live result in the log, then **commit** it with the files in `reports/rolling/`
 
 ### Step 26: Live charts, results and analysis (`plotting/live.py`, `stages/rolling_live_plot.py`)
 

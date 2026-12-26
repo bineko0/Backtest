@@ -40,10 +40,19 @@ def combine(results, weights):
     for kind in ["gross", "net"]:
         equity = set_[f"equity_{kind}"]
         set_[kind] = equity / equity.shift(1, fill_value=1) - 1      # calculate returns
+    set_["entries"] = sum((r["turnover"] == 1) & (r["position"] == 1) for r in results)             # models that buy on each bar
     return set_
 
-    #   set_:        equity_gross  equity_net  position  turnover   gross     net
-    #   bar 1             1.000       1.000       0.0       0.0    0.0000  0.0000
-    #   bar 2             1.000       1.000       0.5       0.5    0.0000  0.0000
-    #   bar 3             1.050       1.050       0.5       0.0    0.0500  0.0500
-    #   bar 4             1.105       1.105       0.5       0.0    0.0524  0.0524
+    #   set_:        equity_gross  equity_net  position  turnover   gross     net       entries
+    #   bar 1             1.000       1.000       0.0       0.0    0.0000  0.0000           0
+    #   bar 2             1.000       1.000       0.5       0.5    0.0000  0.0000           1
+    #   bar 3             1.050       1.050       0.5       0.0    0.0500  0.0500           0
+    #   bar 4             1.105       1.105       0.5       0.0    0.0524  0.0524           0
+
+
+def trade_portfolio(rows, model_class, params, prices, start, end, cost_rate):
+    """One round's portfolio on one chunk: each model trades its own share of the money"""
+    models = [model_class(**row) for row in rows[params].to_dict("records")]
+    results = [run_on_chunk(model, prices, start, end, cost_rate) for model in models]
+    return combine(results, rows["weight"])                         # combine use weight from inverse_vol_weight
+

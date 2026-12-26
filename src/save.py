@@ -102,3 +102,17 @@ def save_members(table, name, folder=REPORTS_DIR):
 def load_members(name, folder=REPORTS_DIR):
     """Read back one table saved by save_members"""
     return pd.read_csv(folder/"rolling"/"members"/f"{name}.csv")
+
+
+def save_equity(result, name, folder=REPORTS_DIR):
+    """Save the equity at the last bar of each day: reports/rolling/equity/<name>.csv"""
+    equity_dir = folder/"rolling"/"equity"
+    equity_dir.mkdir(parents=True, exist_ok=True)
+    path = equity_dir/f"{name}.csv"
+    result[["equity_gross", "equity_net"]].resample("1D").last().to_csv(path)     # keep the time index
+    return path
+
+
+def load_equity(name, folder=REPORTS_DIR):
+    """Read back one table saved by save_equity"""
+    return pd.read_csv(folder/"rolling"/"equity"/f"{name}.csv", index_col=0, parse_dates=True)

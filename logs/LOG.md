@@ -307,3 +307,13 @@ Otherwise, stay in cash for that live chunk.
 - Replace y with the OOS net Sharpe, then cluster the models inside a chosen cluster again => subclusters (`split_on_oos`)
 - Compare each subcluster's median net Sharpe on IS and on OOS (`judge_subclusters`)
 - A subcluster wins if its median OOS > 0 and it lost less than 50% of its median IS. There can be several winners, or none (`judge_subclusters`)
+
+Day 10
+1. Stage rolling pair
+- Rerun all models from winning subclusters with close costs on OOS
+- In each winning subcluster, choose 2 models:
++ Leader = highest sharpe
++ Partner = lowest corr with leader
++ Weight = inverse voltality
+- Construct portfolio
+2. Stage plot
