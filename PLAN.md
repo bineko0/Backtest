@@ -506,16 +506,16 @@ Nothing is chosen here: every decision is read from `portfolio_<walk>.csv`.
 | `plot_round_sharpes(ax, rounds)` | Per round: the portfolio's OOS net Sharpe and its live net Sharpe |
 
 - [ ] Stage `rolling_live_plot`, for each walk-forward: `live_<walk>.png` (live equity against Buy & Hold with the drawdown below, using `plot_equity` and `plot_drawdown`, then `mark_rounds`) and `live_decay_<walk>.png` (`plot_round_sharpes`). In `main.py`, not in `all`
-- [ ] Fill in this table. Live from, Rounds and Rounds traded come from `live_<walk>.csv`; the rest from `live_summary.csv`
+- [x] Fill in this table. Live from, Rounds and Rounds traded come from `live_<walk>.csv`; the rest from `live_summary.csv`
 
 | Strategy | Timeframe | Live from | Rounds | Rounds traded | Net Sharpe, live | Buy & Hold, same dates | Net Sharpe, 2023-2024 | Cum. return, net | Max DD, net | Round trips |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SMA | `15m` | | | | | | | | | |
-| SMA | `30m` | | | | | | | | | |
-| SMA | `1h` | | | | | | | | | |
-| RSI | `15m` | | | | | | | | | |
-| RSI | `30m` | | | | | | | | | |
-| RSI | `1h` | | | | | | | | | |
+| SMA | `15m` | 2019-04-19 | 20 | 5 | -0.52 | 1.10 | -0.29 | -54.9% | -61.1% | 5,168 |
+| SMA | `30m` | 2019-11-14 | 9 | 6 | 0.94 | 1.04 | 1.34 | 312.1% | -48.1% | 6,845 |
+| SMA | `1h` | 2021-07-31 | 3 | 1 | -0.87 | 0.70 | cash | -52.6% | -60.3% | 4,107 |
+| RSI | `15m` | 2019-04-19 | 20 | 11 | 0.57 | 1.10 | 0.79 | 103.3% | -45.7% | 1,934 |
+| RSI | `30m` | 2019-11-14 | 9 | 5 | 0.74 | 1.04 | 1.02 | 150.4% | -48.5% | 1,140 |
+| RSI | `1h` | 2021-07-31 | 3 | 1 | -0.53 | 0.70 | cash | -55.9% | -67.3% | 103 |
 
 Case 1 on 2023-2024, for comparison: SMA chosen 1.70, RSI chosen 1.81, Buy & Hold 2.02 (net Sharpe).
 

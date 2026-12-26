@@ -11,6 +11,7 @@
     python main.py rolling_pairs
     python main.py rolling_plot
     python main.py rolling_live
+    python main.py rolling_live_plot
 """
 
 import argparse
@@ -21,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent/"src"))      #put src/ fi
 
 from config import load_config
 from stages import (data, backtest, plot, rolling_sweep, rolling_is, rolling_oos, 
-                    rolling_pairs, rolling_plot, rolling_live)
+                    rolling_pairs, rolling_plot, rolling_live, rolling_live_plot)
 
 STAGES = {
     "data": data.run,
@@ -33,6 +34,7 @@ STAGES = {
     "rolling_pairs": rolling_pairs.run,
     "rolling_plot": rolling_plot.run,
     "rolling_live": rolling_live.run,
+    "rolling_live_plot": rolling_live_plot.run,
 }
 ALL = ["data", "backtest", "plot"]
 def main():
